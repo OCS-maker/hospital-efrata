@@ -1,0 +1,9 @@
+# Sistema de recepción y caja · Hospital Efrata
+Django>=6.1.4,<6.2
+openpyxl>=3.1,<4        # Excel: descarga del concentrado e importación del directorio
+segno>=1.6,<2           # Código QR de facturación en el pase
+waitress>=3.0,<4        # Servidor para la red del hospital (Windows o Linux)
+whitenoise>=6.12,<7     # Sirve CSS, JS y fuentes sin servidor aparte
+
+# Solo si se usa PostgreSQL en lugar de SQLite (DB_ENGINE=postgresql en .env):
+# psycopg[binary]>=3.2,<4

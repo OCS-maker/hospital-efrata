@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% load static efrata %}
+{% block titulo %}Recepción{% endblock %}
+{% block contenido %}
+<div class="recepcion">
+  <section class="recepcion__info" aria-labelledby="titulo-recepcion">
+    <header class="recepcion__titulo">
+      <h1 id="titulo-recepcion">Recepción</h1>
+      <p>Registra al paciente y los servicios que va a recibir. Caja ve tu registro al instante, cobra y entrega el pase. En recepción no se recibe dinero.</p>
+    </header>
+
+    <ul class="tips">
+      <li><span class="icono-caja">{% icono "buscar" %}</span><div><strong>Busca antes de registrar.</strong> Por ID, nombre o teléfono, para no repetir al paciente.</div></li>
+      <li><span class="icono-caja">{% icono "documento" %}</span><div><strong>Confirma la ortografía</strong> con su identificación: Sánchez, Sanches y Sanchez son la misma persona.</div></li>
+      <li><span class="icono-caja">{% icono "usuarios" %}</span><div><strong>Menores de edad:</strong> registra también al padre, madre o tutor.</div></li>
+      <li><span class="icono-caja">{% icono "caja" %}</span><div><strong>Al terminar,</strong> pide al paciente que pase a caja con su nombre.</div></li>
+    </ul>
+
+    <section class="hoy" aria-labelledby="titulo-hoy">
+      <div class="fila entre">
+        <h2 id="titulo-hoy">Hoy en recepción</h2>
+        <span class="en-vivo" data-en-vivo>Al momento</span>
+      </div>
+      <ul class="hoy__lista" data-lista-hoy aria-live="polite">
+        {% for r in registros_hoy %}
+        <li>
+          <span class="hora">{{ r.hora }}</span>
+          <div>
+            <a href="{{ r.url }}">{{ r.paciente }}</a>{% if r.mio %}<span class="mio">Tuyo</span>{% endif %}
+            <div class="servicios">{{ r.servicios|join:" · " }}</div>
+          </div>
+          <span class="estado estado-{{ r.estado }}">{{ r.estado_texto }}</span>
+        </li>
+        {% empty %}
+        <li class="vacio-hoy"><span></span><span class="tenue">Todavía no hay registros hoy.</span><span></span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </section>
+
+  <section class="recepcion__forma">
+    <div class="pestanas" role="tablist" aria-label="Opciones de recepción">
+      <button class="pestana" type="button" role="tab" id="tab-registro" aria-controls="panel-registro" aria-selected="true">{% icono "usuario-mas" %}Registro</button>
+      <button class="pestana" type="button" role="tab" id="tab-directorio" aria-controls="panel-directorio" aria-selected="false" tabindex="-1">{% icono "usuarios" %}Directorio</button>
+      <button class="pestana" type="button" role="tab" id="tab-precios" aria-controls="panel-precios" aria-selected="false" tabindex="-1">{% icono "lista" %}Precios y preparaciones</button>
+    </div>
+
+    <!-- Registro -->
+    <div class="panel-pestana" role="tabpanel" id="panel-registro" aria-labelledby="tab-registro">
+      <form id="form-registro" novalidate>
+        <div class="bloque">
+          <div class="seccion-titulo"><span class="paso">1</span><h2>Paciente</h2></div>
+
+          <div data-modo-buscar>
+            <div class="buscador">
+              {% icono "buscar" "icono-buscar" %}
+              <label class="solo-lector" for="buscar-paciente">Buscar paciente por ID, nombre o teléfono</label>
+              <input id="buscar-paciente" type="search" placeholder="Busca por ID, nombre o teléfono" autocomplete="off"
+                     role="combobox" aria-expanded="false" aria-controls="resultados-paciente" aria-autocomplete="list">
+              <ul class="resultados" id="resultados-paciente" role="listbox" aria-label="Pacientes encontrados" hidden></ul>
+            </div>
+            <div class="fila entre separacion-arriba">
+              <small class="tenue">Con el ID o el teléfono lo encuentras directo.</small>
+              <button type="button" class="boton boton-secundario boton-chico" data-accion="nuevo-paciente">{% icono "mas" "chico" %}Paciente nuevo</button>
+            </div>
+          </div>
+
+          <div class="paciente-elegido" data-paciente-elegido hidden>
+            <div class="id-grande">ID<b data-p="id"></b></div>
+            <div>
+              <strong data-p="nombre"></strong>
+              <div class="datos" data-p="datos"></div>
+            </div>
+            <button type="button" class="boton boton-fantasma boton-chico" data-accion="cambiar-paciente">Cambiar</button>
+          </div>
+
+          <fieldset data-paciente-nuevo hidden>
+            <legend class="solo-lector">Datos del paciente nuevo</legend>
+            <div class="fila entre">
+              <h3>Datos personales</h3>
+              <button type="button" class="enlace-boton" data-accion="cancelar-nuevo">Volver a buscar</button>
+            </div>
+            <p class="tenue chico separacion-abajo">Deben coincidir con su identificación oficial. Se guardan en mayúsculas y sin acentos.</p>
+            <div class="grid-2">
+              <div class="campo"><label for="p-nombre">Nombre(s)</label><input id="p-nombre" name="nombre" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+              <div class="campo"><label for="p-paterno">Apellido paterno</label><input id="p-paterno" name="apellido_paterno" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+              <div class="campo"><label for="p-materno">Apellido materno <span class="opcional">(opcional)</span></label><input id="p-materno" name="apellido_materno" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+              <div class="campo"><label for="p-nacimiento">Fecha de nacimiento</label><input id="p-nacimiento" name="fecha_nacimiento" type="date"></div>
+              <div class="campo completo">
+                <span class="etiqueta" id="etiqueta-sexo">Sexo</span>
+                <div class="selector" role="radiogroup" aria-labelledby="etiqueta-sexo">
+                  <label><input type="radio" name="sexo" value="M"><span>Mujer</span></label>
+                  <label><input type="radio" name="sexo" value="H"><span>Hombre</span></label>
+                </div>
+              </div>
+              <div class="campo"><label for="p-telefono">Teléfono (WhatsApp)</label><input id="p-telefono" name="telefono" type="tel" inputmode="tel" autocomplete="off" placeholder="10 dígitos"></div>
+              <div class="campo"><label for="p-confirmar">Confirma el teléfono</label><input id="p-confirmar" name="confirmar_telefono" type="tel" inputmode="tel" autocomplete="off"></div>
+              <div class="campo"><label for="p-email">Correo electrónico <span class="opcional">(opcional)</span></label><input id="p-email" name="email" type="email" autocomplete="off"></div>
+              <div class="campo"><label for="p-curp">CURP <span class="opcional">(opcional)</span></label><input id="p-curp" name="curp" type="text" maxlength="18" autocapitalize="characters" autocomplete="off"></div>
+              <div class="campo"><label for="p-municipio">Municipio</label><input id="p-municipio" name="municipio" type="text" list="municipios" autocomplete="off"></div>
+              <div class="campo"><label for="p-colonia">Colonia <span class="opcional">(opcional)</span></label><input id="p-colonia" name="colonia" type="text" autocomplete="off"></div>
+              <div class="campo completo" data-campo-tutor hidden>
+                <label for="p-tutor">Padre, madre o tutor</label>
+                <input id="p-tutor" name="tutor" type="text" autocomplete="off" autocapitalize="characters">
+                <span class="ayuda">El paciente es menor de edad.</span>
+              </div>
+            </div>
+            <datalist id="municipios">
+              <option value="CUAUTITLAN"><option value="CUAUTITLAN IZCALLI"><option value="TEOLOYUCAN">
+              <option value="TULTITLAN"><option value="MELCHOR OCAMPO"><option value="TEPOTZOTLAN">
+              <option value="COYOTEPEC"><option value="ZUMPANGO"><option value="TULTEPEC"><option value="NEXTLALPAN">
+            </datalist>
+            <div class="similares separacion-arriba" data-similares hidden aria-live="polite"></div>
+          </fieldset>
+        </div>
+
+        <div class="bloque">
+          <div class="seccion-titulo"><span class="paso">2</span><h2>Servicios</h2></div>
+          <div class="grid-2">
+            <div class="campo">
+              <label for="s-area">Área</label>
+              <select id="s-area"><option value="">Elige el área</option></select>
+            </div>
+            <div class="campo">
+              <label for="s-medico">Médico tratante <span class="opcional">(opcional)</span></label>
+              <select id="s-medico" disabled><option value="">Sin asignar</option></select>
+            </div>
+          </div>
+          <div class="estudios separacion-arriba" data-estudios hidden>
+            <div class="estudios__buscar">
+              <input type="search" placeholder="Filtrar estudios de esta área" data-filtro-estudios aria-label="Filtrar estudios del área">
+            </div>
+            <ul class="estudios__lista" data-lista-estudios></ul>
+          </div>
+          <details class="desplegable separacion-arriba" data-libre hidden>
+            <summary>Agregar un concepto que no está en el catálogo</summary>
+            <div class="grid-2">
+              <div class="campo"><label for="l-descripcion">Descripción</label><input id="l-descripcion" type="text" autocomplete="off"></div>
+              <div class="campo"><label for="l-precio">Precio</label><div class="input-dinero"><input id="l-precio" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div></div>
+            </div>
+            <p class="ayuda chico tenue separacion-arriba">Caja verá que este precio se escribió a mano.</p>
+          </details>
+          <div class="fila entre separacion-arriba">
+            <span class="tenue chico" data-subtotal-area></span>
+            <button type="button" class="boton boton-secundario" data-accion="agregar-servicio" disabled>{% icono "mas" "chico" %}Agregar al resumen</button>
+          </div>
+        </div>
+
+        <div class="bloque">
+          <div class="seccion-titulo"><span class="paso">3</span><h2>Visita</h2></div>
+          <div class="grid-3">
+            <div class="campo"><label for="v-empresa">Empresa o aseguradora</label><select id="v-empresa"></select></div>
+            <div class="campo"><label for="v-titular">Titular</label><input id="v-titular" type="text" value="MISMO" autocomplete="off" autocapitalize="characters"></div>
+            <div class="campo"><label for="v-recomendacion">¿Cómo nos conoció?</label><select id="v-recomendacion"><option value="">Sin dato</option></select></div>
+          </div>
+          <div class="campo separacion-arriba">
+            <label for="v-observaciones">Observaciones para caja <span class="opcional">(opcional)</span></label>
+            <textarea id="v-observaciones" rows="2" placeholder="Ej. trae orden médica, pagará con transferencia"></textarea>
+          </div>
+        </div>
+
+        <div class="bloque pila">
+          <div class="resumen">
+            <div class="resumen__titulo">Resumen</div>
+            <table>
+              <thead><tr><th>Servicio</th><th>Médico</th><th class="derecha">Precio</th><th><span class="solo-lector">Quitar</span></th></tr></thead>
+              <tbody data-resumen></tbody>
+              <tfoot><tr class="total"><td colspan="2">Total</td><td class="derecha num" data-total>$0.00</td><td></td></tr></tfoot>
+            </table>
+            <p class="resumen__vacio" data-resumen-vacio>Aún no agregas servicios.</p>
+          </div>
+          <label class="casilla" data-aviso-privacidad hidden>
+            <input type="checkbox" id="acepta-aviso">
+            <span>El paciente acepta el Aviso de Privacidad del {{ hospital.nombre }} para el uso de sus datos personales.</span>
+          </label>
+          <div class="aviso aviso-error" data-error hidden role="alert"></div>
+          <button type="submit" class="boton boton-primario boton-grande boton-bloque" data-enviar disabled>Enviar a caja</button>
+          <p class="tenue chico centro">Caja recibe este registro al momento y es quien cobra.</p>
+        </div>
+      </form>
+
+      <div class="confirmacion" data-confirmacion hidden tabindex="-1">
+        <div class="sello">{% icono "check" %}</div>
+        <h2 data-c="titulo"></h2>
+        <p class="tenue">Pídele que pase a caja con su nombre. Caja ya ve el registro.</p>
+        <span class="numero-registro" data-c="numero"></span>
+        <ul data-c="servicios"></ul>
+        <button type="button" class="boton boton-primario boton-grande" data-accion="otro-registro">Registrar otro paciente</button>
+      </div>
+    </div>
+
+    <!-- Directorio -->
+    <div class="panel-pestana" role="tabpanel" id="panel-directorio" aria-labelledby="tab-directorio" hidden>
+      <div class="buscador">
+        {% icono "buscar" "icono-buscar" %}
+        <label class="solo-lector" for="buscar-directorio">Buscar en el directorio</label>
+        <input id="buscar-directorio" type="search" placeholder="ID, nombre o teléfono" autocomplete="off">
+      </div>
+      <div class="separacion-arriba" data-directorio-resultados>
+        <p class="tenue">Escribe para buscar. Se toleran acentos y faltas de ortografía.</p>
+      </div>
+      <p class="separacion-arriba"><a href="{% url 'pacientes:lista' %}">Abrir el directorio completo</a></p>
+    </div>
+
+    <!-- Precios y preparaciones -->
+    <div class="panel-pestana" role="tabpanel" id="panel-precios" aria-labelledby="tab-precios" hidden>
+      <div class="grid-2">
+        <div class="campo"><label for="precios-buscar">Estudio o servicio</label><input id="precios-buscar" type="search" placeholder="Ej. biometría, tórax" autocomplete="off"></div>
+        <div class="campo"><label for="precios-area">Área</label><select id="precios-area"><option value="">Todas las áreas</option></select></div>
+      </div>
+      <ul class="precios" data-lista-precios></ul>
+    </div>
+  </section>
+</div>
+{{ catalogo|json_script:"catalogo" }}
+{{ paciente_inicial|json_script:"paciente-inicial" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/recepcion.js' %}" defer></script>{% endblock %}

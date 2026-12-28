@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}{{ registro.numero }} · {{ registro.paciente.nombre_completo }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <div class="fila">
+      <h1>Registro {{ registro.numero }}</h1>
+      <span class="estado estado-{{ registro.estado }}">{{ registro.get_estado_display }}</span>
+    </div>
+    <p>
+      <a href="{% url 'pacientes:detalle' registro.paciente_id %}" class="negritas">{{ registro.paciente.nombre_completo }}</a>
+      · ID {{ registro.paciente_id }} · registró {{ registro.recepcionista|clave }} el {{ registro.creado|date:"d/m/Y" }} a las {{ registro.creado|time:"H:i" }} · turno {{ registro.turno }}
+    </p>
+  </div>
+  <div class="acciones">
+    {% if en_cola and perms.operacion.cobrar %}
+    <a class="boton boton-primario" href="{% url 'operacion:caja' %}?registro={{ registro.pk }}">{% icono "billete" %}Cobrar en caja</a>
+    {% endif %}
+    {% if con_folio and perms.operacion.cobrar %}
+    <a class="boton boton-secundario" href="{% url 'operacion:imprimir_registro' registro.pk %}">{% icono "imprimir" %}Reimprimir pases</a>
+    {% endif %}
+    <a class="boton boton-fantasma" href="{% url 'pacientes:detalle' registro.paciente_id %}">{% icono "usuario" %}Ver paciente</a>
+  </div>
+</div>
+
+{% if registro.estado == "CANCELADO" and registro.motivo_cancelacion %}
+<div class="aviso aviso-advertencia separacion-abajo">{% icono "alerta" %}<div>Cancelado por {{ registro.cancelado_por|clave }} el {{ registro.cancelado_en|date:"d/m/Y H:i" }}. Motivo: {{ registro.motivo_cancelacion }}</div></div>
+{% endif %}
+
+<div class="dos-columnas">
+  <div class="pila">
+    <section class="tarjeta" aria-labelledby="titulo-servicios">
+      <div class="tarjeta__encabezado"><h2 id="titulo-servicios">Servicios</h2>
+        <div class="leyenda" aria-label="Colores del honorario">
+          <span><i class="l-azul"></i>Entró al hospital, falta pagar al médico</span>
+          <span><i class="l-turquesa"></i>Pagó directo al médico</span>
+          <span><i class="l-verde"></i>Ya se pagó al médico</span>
+        </div>
+      </div>
+      <div class="tabla-envoltura sin-borde">
+        <table class="tabla">
+          <thead><tr><th>Folio</th><th>Servicio</th><th class="num">Costo</th><th class="num">Desc.</th><th class="num">Total</th><th class="num">Pagado</th><th>Estado</th><th>Honorario</th></tr></thead>
+          <tbody>
+            {% for pase in pases %}
+            <tr class="{% if pase.estado == 'CANCELADO' %}cancelado{% else %}con-accion{% endif %}">
+              <td class="negritas folio-{{ pase.honorario_estado }}">{{ pase.folio|default:"—" }}</td>
+              <td class="celda-concepto">
+                <div class="tenue negritas">{{ pase.especialidad }}{% if pase.medico %} · {{ pase.medico.clave }} {{ pase.medico.nombre }}{% endif %}</div>
+                <div class="concepto">{{ pase.concepto }}</div>
+                {% if pase.descuento_pct %}<small class="tenue">Descuento: {{ pase.motivo_descuento|default:"sin motivo" }}</small>{% endif %}
+                {% if pase.estado == "CANCELADO" %}<small class="tenue">Cancelado por {{ pase.cancelado_por|clave }}: {{ pase.motivo_cancelacion }}</small>{% endif %}
+                {% if pase.factura %}<small class="tenue">Factura {{ pase.factura.serie }}{{ pase.factura.numero|default:" (solicitada)" }}</small>{% endif %}
+              </td>
+              <td class="num">{{ pase.costo|moneda }}</td>
+              <td class="num">{{ pase.descuento_pct|porcentaje }} %</td>
+              <td class="num negritas">{{ pase.total|moneda }}</td>
+              <td class="num">{{ pase.pagado|moneda }}</td>
+              <td><span class="estado estado-{{ pase.estado }}">{{ pase.get_estado_display }}</span>{% if pase.impresiones > 1 %}<br><small class="tenue">Impreso {{ pase.impresiones }} veces</small>{% endif %}</td>
+              <td>{% if pase.honorario_estado != "NO_APLICA" %}<span class="honorario honorario-{{ pase.honorario_estado }}">{{ pase.honorario|moneda }}</span>{% else %}<span class="tenue">—</span>{% endif %}</td>
+            </tr>
+            {% if pase.estado != "CANCELADO" %}
+            <tr class="fila-accion">
+              <td></td>
+              <td colspan="7">
+                {% if pase.impedimento %}
+                <small class="tenue">{% icono "candado" "chico" %} {{ pase.impedimento }}</small>
+                {% else %}
+                <details class="desplegable">
+                  <summary>Cancelar este servicio</summary>
+                  <form method="post" action="{% url 'operacion:cancelar_pase' pase.pk %}" class="fila separacion-arriba" data-confirmar="¿Cancelar «{{ pase.concepto|truncatechars:60 }}»?{% if pase.pagado %} Se devuelven {{ pase.pagado|moneda }} al paciente.{% endif %}">
+                    {% csrf_token %}
+                    <label class="solo-lector" for="motivo-{{ pase.pk }}">Motivo</label>
+                    <input id="motivo-{{ pase.pk }}" name="motivo" type="text" class="campo-motivo" required minlength="5" placeholder="Motivo (ej. el médico no llegó)">
+                    <button type="submit" class="boton boton-peligro boton-chico">Cancelar servicio</button>
+                  </form>
+                </details>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+          <tfoot><tr><td></td><td>Total del registro</td><td></td><td></td><td class="num">{{ registro.total|moneda }}</td><td class="num">{{ registro.pagado|moneda }}</td><td colspan="2">{% if registro.saldo > 0 %}Resta {{ registro.saldo|moneda }}{% endif %}</td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-pagos">
+      <div class="tarjeta__encabezado"><h2 id="titulo-pagos">Pagos</h2></div>
+      {% if pagos %}
+      <div class="tabla-envoltura sin-borde">
+        <table class="tabla densa">
+          <thead><tr><th>Fecha</th><th>Folio</th><th>Forma</th><th class="num">Monto</th><th>Referencia</th><th>Cobró</th><th>Corte</th></tr></thead>
+          <tbody>
+            {% for pago in pagos %}
+            <tr class="{% if pago.cancelado %}cancelado{% endif %}">
+              <td>{{ pago.creado|date:"d/m/Y H:i" }}</td>
+              <td>{{ pago.pase.folio|default:"—" }}</td>
+              <td class="concepto">{{ pago.get_metodo_display }}{% if pago.cancelado %} (cancelado){% endif %}</td>
+              <td class="num">{{ pago.monto|moneda }}</td>
+              <td>{{ pago.referencia|default:"—" }}</td>
+              <td>{{ pago.cajero|clave }} · T{{ pago.turno }}</td>
+              <td>{% if pago.corte %}<a href="{% url 'operacion:corte_detalle' pago.corte_id %}">Cerrado</a>{% else %}<span class="tenue">Abierto</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="tarjeta__cuerpo tenue">Todavía no hay pagos. El paciente debe pasar a caja.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="pila">
+    <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-visita">
+      <h2 id="titulo-visita" class="separacion-abajo">Datos de la visita</h2>
+      <dl class="ficha ficha-una">
+        <div><dt>Teléfono</dt><dd>{{ registro.paciente.telefono|telefono|default:"—" }}</dd></div>
+        <div><dt>Empresa</dt><dd>{{ registro.empresa }}</dd></div>
+        <div><dt>Titular</dt><dd>{{ registro.titular|default:"MISMO" }}</dd></div>
+        <div><dt>Cómo nos conoció</dt><dd>{{ registro.recomendacion|default:"—" }}</dd></div>
+        <div><dt>Fecha operativa</dt><dd>{{ registro.fecha|date:"d/m/Y" }} · turno {{ registro.turno }}</dd></div>
+        {% if registro.observaciones %}<div><dt>Nota de recepción</dt><dd>{{ registro.observaciones|linebreaksbr }}</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    {% if puede_cancelar_todo and registro.estado != "CANCELADO" %}
+    <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-cancelar">
+      <h2 id="titulo-cancelar" class="separacion-abajo">Cancelar todo el registro</h2>
+      <form method="post" action="{% url 'operacion:cancelar_registro' registro.pk %}" class="pila-chica" data-confirmar="¿Cancelar todo el registro {{ registro.numero }}?{% if registro.pagado %} Se devuelven {{ registro.pagado|moneda }} al paciente.{% endif %}">
+        {% csrf_token %}
+        <div class="campo">
+          <label for="motivo-registro">Motivo</label>
+          <input id="motivo-registro" name="motivo" type="text" required minlength="5" placeholder="Ej. el paciente se retiró sin atenderse">
+        </div>
+        <button type="submit" class="boton boton-peligro">{% icono "papelera" "chico" %}Cancelar registro</button>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

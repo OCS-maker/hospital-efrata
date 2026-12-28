@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static efrata %}
+{% block titulo %}Entrar{% endblock %}
+{% block clase_contenido %}sin-marco{% endblock %}
+{% block contenido %}
+<div class="entrar">
+  <section class="entrar__lado">
+    <div>
+      <span class="marca">
+        <img class="marca__cruz" src="{% static 'img/cruz.svg' %}" alt="" width="30" height="30">
+        <span class="marca__texto"><small>Hospital</small><strong>Efrata</strong></span>
+      </span>
+      <h1>Recepción y caja</h1>
+      <p>Sistema interno para registrar pacientes, cobrar servicios y llevar el concentrado del hospital.</p>
+      <ul>
+        <li>{% icono "escudo" %}Solo personal autorizado del hospital.</li>
+        <li>{% icono "candado" %}Cada movimiento queda registrado con tu usuario.</li>
+        <li>{% icono "reloj" %}La sesión se cierra sola si el equipo queda sin uso.</li>
+      </ul>
+    </div>
+    <footer>Los datos de los pacientes son confidenciales. No compartas tu contraseña.</footer>
+  </section>
+  <section class="entrar__forma">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <h2>Inicia sesión</h2>
+      <p class="tenue">Usa el usuario que te dio administración.</p>
+      {% if por_inactividad %}
+      <div class="aviso aviso-info" role="status">{% icono "info" %}<div>Tu sesión se cerró por inactividad. Vuelve a entrar.</div></div>
+      {% endif %}
+      {% if form.non_field_errors %}
+      <div class="aviso aviso-error" role="alert">{% icono "alerta" %}<div>{{ form.non_field_errors|join:" " }}</div></div>
+      {% endif %}
+      <div class="pila">
+        <div class="campo{% if form.username.errors %} error{% endif %}">
+          <label for="{{ form.username.id_for_label }}">Usuario</label>
+          {{ form.username }}
+        </div>
+        <div class="campo{% if form.password.errors %} error{% endif %}">
+          <label for="{{ form.password.id_for_label }}">Contraseña</label>
+          {{ form.password }}
+        </div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="boton boton-primario boton-grande boton-bloque" type="submit">Entrar</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% load static efrata %}<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Pase{{ pases|length|pluralize:"s" }} {% for pase in pases %}{{ pase.folio }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ hospital.nombre }}</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/pase.css' %}">
+</head>
+<body data-iconos="{% static 'img/iconos.svg' %}" data-auto-imprimir="{{ auto_imprimir|yesno:'1,0' }}">
+  <header class="herramientas">
+    <div class="herramientas__fila">
+      <a class="boton" href="{% url 'operacion:caja' %}" data-volver>{% icono "flecha" "atras" %}Volver a caja</a>
+      <button type="button" class="boton boton-primario" data-imprimir {% if not pases %}disabled{% endif %}>{% icono "imprimir" %}Imprimir</button>
+    </div>
+    <p class="herramientas__nota">
+      {% if pases %}{{ pases|length }} pase{{ pases|length|pluralize:"s" }} de {{ registro.paciente.nombre_completo }} · papel térmico de 80 mm. Cada pase sale en su propia hoja para cortarlo.{% else %}Este registro todavía no tiene pases cobrados.{% endif %}
+    </p>
+    {% if messages %}
+    {% for mensaje in messages %}<p class="herramientas__aviso aviso-{{ mensaje.tags }}" role="status">{{ mensaje }}</p>{% endfor %}
+    {% endif %}
+    <p class="herramientas__aviso" data-estado-impresion hidden role="status"></p>
+  </header>
+
+  <main class="tickets">
+    {% for pase in pases %}
+    <article class="ticket{% if pase.impresiones %} es-reimpresion{% endif %}" data-pase="{{ pase.id }}" aria-label="Pase folio {{ pase.folio }}">
+      <header class="ticket__encabezado">
+        <img class="ticket__logo" src="{% static 'img/cruz.svg' %}" alt="" width="34" height="34">
+        <div class="ticket__marca">
+          <span class="ticket__hospital">{{ hospital.nombre }}</span>
+          <span class="ticket__tipo">Pase de servicio</span>
+        </div>
+        <div class="ticket__folio"><small>Folio</small><strong>{{ pase.folio }}</strong></div>
+      </header>
+      <p class="ticket__reimpresion">Reimpresión</p>
+      <p class="ticket__datos-hospital">
+        {{ hospital.direccion }}<br>
+        Tel. {{ hospital.telefonos }}<br>
+        RFC {{ hospital.rfc }}
+      </p>
+
+      <dl class="ticket__campos">
+        <div><dt>Fecha</dt><dd>{{ pase.cobrado_en|fecha_larga }}, {{ pase.cobrado_en|hora12 }}</dd></div>
+        <div class="destacado"><dt>Paciente</dt><dd>{{ registro.paciente.nombre_completo }}</dd></div>
+        <div><dt>Teléfono</dt><dd>{{ registro.paciente.telefono|telefono|default:"—" }}</dd></div>
+        <div><dt>Municipio</dt><dd>{{ registro.paciente.municipio|default:"—" }}</dd></div>
+        <div><dt>Referencia</dt><dd>{{ registro.recomendacion.nombre|default:"—" }}</dd></div>
+        <div><dt>Empresa</dt><dd>{{ registro.empresa.nombre }}{% if registro.titular and registro.titular != "MISMO" %} · Titular: {{ registro.titular }}{% endif %}</dd></div>
+        <div><dt>Médico tratante</dt><dd>{% if pase.medico %}{{ pase.medico.clave }} · {{ pase.medico.nombre }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Especialidad</dt><dd>{{ pase.especialidad.nombre }}</dd></div>
+        <div><dt>Recepción</dt><dd>{{ clave_recepcion }} · Turno {{ registro.turno }}</dd></div>
+        <div><dt>Caja</dt><dd>{{ pase.cajero|clave }} · Turno {{ pase.turno_cobro }}</dd></div>
+      </dl>
+
+      <section class="ticket__concepto" aria-label="Concepto">
+        <h2>Concepto</h2>
+        <ul>
+          {% for concepto in pase.conceptos.all %}
+          <li><span>{{ concepto.descripcion }}</span><span>{{ concepto.precio|numero }}</span></li>
+          {% empty %}
+          <li><span>{{ pase.concepto }}</span><span>{{ pase.costo|numero }}</span></li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <div class="ticket__importes">
+        <div class="ticket__columna">
+          <h2>A cuenta</h2>
+          <p><span>Costo</span><span>{{ pase.costo|moneda }}</span></p>
+          <p><span>Des. %</span><span>{{ pase.descuento_pct|porcentaje }} %</span></p>
+          {% if pase.paga_directo_medico %}<p><span>Al médico</span><span>{{ pase.honorario|moneda }}</span></p>{% endif %}
+          {% if pase.estado == "PARCIAL" %}<p><span>Abono</span><span>{{ pase.pagado|moneda }}</span></p>{% endif %}
+        </div>
+        <div class="ticket__columna ticket__liquidacion">
+          <h2>Liquidación</h2>
+          <p class="ticket__total"><span>Total</span><span>{{ pase.total|moneda }}</span></p>
+          {% if pase.estado == "PARCIAL" %}<p><span>Resta</span><span>{{ pase.saldo|moneda }}</span></p>{% endif %}
+        </div>
+      </div>
+
+      <ul class="ticket__metodos" aria-label="Forma de pago">
+        <li class="{% if pase.marcas.efectivo %}marcado{% endif %}"><span class="casilla" aria-hidden="true"></span>Efectivo</li>
+        <li class="{% if pase.marcas.transferencia %}marcado{% endif %}"><span class="casilla" aria-hidden="true"></span>Transf.</li>
+        <li class="{% if pase.marcas.debito %}marcado{% endif %}"><span class="casilla" aria-hidden="true"></span>Débito</li>
+        <li class="{% if pase.marcas.credito %}marcado{% endif %}"><span class="casilla" aria-hidden="true"></span>Crédito</li>
+        {% if pase.marcas.aseguradora %}<li class="marcado"><span class="casilla" aria-hidden="true"></span>Aseguradora</li>{% endif %}
+        <li class="ancho {% if pase.marcas.directo %}marcado{% endif %}"><span class="casilla" aria-hidden="true"></span>Paga directo a médico</li>
+      </ul>
+
+      <p class="ticket__ids">
+        <span>ID paciente <strong>{{ registro.paciente_id }}</strong></span>
+        <span>Registro <strong>{{ registro.numero }}</strong></span>
+      </p>
+
+      <footer class="ticket__pie">
+        {% with liga=hospital.liga_qr_facturacion %}
+        {% if liga %}{% qr_svg liga "ticket__qr" %}{% endif %}
+        {% endwith %}
+        <div class="ticket__facturacion">
+          <strong>Facturación {{ hospital.nombre }}</strong>
+          {% if hospital.whatsapp_facturacion %}<span>WhatsApp {{ hospital.whatsapp_facturacion }}</span>{% endif %}
+          {% if hospital.leyenda_pase %}<span class="ticket__leyenda">{{ hospital.leyenda_pase }}</span>{% endif %}
+        </div>
+      </footer>
+    </article>
+    {% empty %}
+    <p class="tickets__vacio">No hay pases para imprimir. Primero hay que cobrar el servicio en caja.</p>
+    {% endfor %}
+  </main>
+
+  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/imprimir.js' %}" defer></script>
+</body>
+</html>

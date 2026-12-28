@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Sin permiso{% endblock %}
+{% block contenido %}
+<div class="pagina-error">
+  <p class="codigo">Error 403</p>
+  <h1>Esta sección no es para tu rol</h1>
+  <p>Si necesitas entrar aquí, pide a administración que revise tus permisos.</p>
+  <a class="boton boton-primario" href="{% url 'inicio' %}">Ir a mi pantalla</a>
+</div>
+{% endblock %}

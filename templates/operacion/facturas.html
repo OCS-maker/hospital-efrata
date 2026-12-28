@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load static efrata l10n %}
+{% block titulo %}Facturas{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Facturas</h1>
+    <p>{% if puede_capturar %}Captura los datos fiscales de quien pide factura y, cuando se timbre, registra su número (serie B). Un pase solo puede estar en una factura.{% else %}Consulta las facturas capturadas. Solo Cierre y facturación las captura.{% endif %}</p>
+  </div>
+</div>
+
+{% if puede_capturar %}
+<form method="post" class="dos-columnas" data-factura>
+  {% csrf_token %}
+  <input type="hidden" name="consulta" value="{{ consulta }}">
+  <section class="tarjeta" aria-labelledby="titulo-por-facturar">
+    <div class="tarjeta__encabezado">
+      <h2 id="titulo-por-facturar">1. Elige los pases</h2>
+    </div>
+    <div class="tarjeta__cuerpo pila-chica">
+      <div class="fila">
+        <label class="solo-lector" for="buscar-pase">Buscar por paciente, folio o ID</label>
+        <input id="buscar-pase" type="search" name="q" value="{{ q }}" form="buscar-pases" placeholder="Paciente, folio o ID" class="campo-motivo">
+        <button type="submit" class="boton boton-secundario" form="buscar-pases">{% icono "buscar" "chico" %}Buscar</button>
+      </div>
+      <p class="ayuda">{% if q %}Resultados para «{{ q }}».{% else %}Los cobros más recientes sin factura.{% endif %}</p>
+    </div>
+    {% if por_facturar %}
+    <div class="tabla-envoltura sin-borde">
+      <table class="tabla densa">
+        <thead><tr><th></th><th>Folio</th><th>Fecha</th><th>Paciente</th><th>Servicio</th><th class="num">Pagado</th></tr></thead>
+        <tbody>
+          {% for p in por_facturar %}
+          <tr>
+            <td><label class="casilla"><input type="checkbox" name="pases" value="{{ p.pk }}" data-monto="{{ p.pagado|unlocalize }}" aria-label="Facturar folio {{ p.folio }}"></label></td>
+            <td class="negritas">{{ p.folio }}</td>
+            <td>{{ p.fecha_cobro|date:"d/m/y" }}</td>
+            <td class="celda-paciente">{{ p.registro.paciente.nombre_completo }}</td>
+            <td class="celda-concepto">{{ p.especialidad }} · {{ p.concepto|truncatechars:40 }}</td>
+            <td class="num">{{ p.pagado|moneda }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="tarjeta__cuerpo tenue">No hay pases cobrados sin factura{% if q %} con esa búsqueda{% endif %}.</div>
+    {% endif %}
+  </section>
+
+  <section class="tarjeta tarjeta__cuerpo pila-chica" aria-labelledby="titulo-datos-fiscales">
+    <h2 id="titulo-datos-fiscales">2. Datos fiscales</h2>
+    <p class="resumen-factura"><span data-seleccion>Ningún pase seleccionado</span><strong data-total-seleccion>$0.00</strong></p>
+    <div class="campo"><label for="rfc">RFC</label><input id="rfc" name="rfc" type="text" required maxlength="13" autocomplete="off" class="mayusculas" placeholder="XAXX010101000"></div>
+    <div class="campo"><label for="razon">Nombre o razón social</label><input id="razon" name="razon_social" type="text" required maxlength="200" class="mayusculas"><span class="ayuda">Tal como aparece en la constancia de situación fiscal.</span></div>
+    <div class="grid-2">
+      <div class="campo"><label for="regimen">Régimen fiscal</label><select id="regimen" name="regimen_fiscal">{% for valor, texto in regimenes %}<option value="{{ valor }}">{{ texto }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="uso">Uso del CFDI</label><select id="uso" name="uso_cfdi">{% for valor, texto in usos %}<option value="{{ valor }}">{{ texto }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="cp">C.P. fiscal</label><input id="cp" name="codigo_postal" type="text" inputmode="numeric" required maxlength="5" pattern="[0-9]{5}"></div>
+      <div class="campo"><label for="correo">Correo <span class="opcional">(opcional)</span></label><input id="correo" name="email" type="email" maxlength="254"></div>
+    </div>
+    <details class="desplegable-suave">
+      <summary>Ya está timbrada (escribir número)</summary>
+      <div class="grid-3 separacion-arriba">
+        <div class="campo"><label for="serie">Serie</label><input id="serie" name="serie" type="text" value="B" maxlength="5" class="mayusculas"></div>
+        <div class="campo"><label for="numero">Número</label><input id="numero" name="numero" type="text" maxlength="20"></div>
+        <div class="campo"><label for="fecha">Fecha</label><input id="fecha" name="fecha" type="date"></div>
+      </div>
+    </details>
+    <div class="campo"><label for="notas">Notas <span class="opcional">(opcional)</span></label><textarea id="notas" name="notas" rows="2"></textarea></div>
+    <button type="submit" class="boton boton-primario boton-bloque" data-capturar disabled>{% icono "documento" %}Capturar factura</button>
+  </section>
+</form>
+<form id="buscar-pases" method="get" hidden></form>
+{% endif %}
+
+<section class="separacion-grande" aria-labelledby="titulo-capturadas">
+  <div class="fila entre separacion-abajo">
+    <h2 id="titulo-capturadas">Facturas capturadas</h2>
+    <nav class="segmentos" aria-label="Filtrar por estado">
+      <a class="segmento" href="?estado="{% if not estado %} aria-current="page"{% endif %}>Todas</a>
+      {% for valor, texto in estados %}<a class="segmento" href="?estado={{ valor }}"{% if valor == estado %} aria-current="page"{% endif %}>{{ texto }}</a>{% endfor %}
+    </nav>
+  </div>
+  {% if capturadas.object_list %}
+  <div class="tabla-envoltura">
+    <table class="tabla densa">
+      <thead><tr><th>Factura</th><th>Fecha</th><th>RFC</th><th>Razón social</th><th>Folios</th><th class="num">Total</th><th>Estado</th><th>Capturó</th>{% if puede_capturar %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for f in capturadas %}
+        <tr class="{% if f.estado == 'CANCELADA' %}cancelado{% endif %}">
+          <td class="negritas">{% if f.numero %}{{ f.serie }}-{{ f.numero }}{% else %}<span class="tenue">Sin número</span>{% endif %}</td>
+          <td>{{ f.fecha|date:"d/m/y"|default:"—" }}</td>
+          <td>{{ f.rfc }}</td>
+          <td class="celda-paciente">{{ f.razon_social }}{% if f.email %}<br><small class="tenue">{{ f.email }}</small>{% endif %}</td>
+          <td>{% for p in f.pases.all %}<a href="{% url 'operacion:registro_detalle' p.registro_id %}">{{ p.folio }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td class="num">{{ f.total|moneda }}</td>
+          <td><span class="estado estado-{{ f.estado }}">{{ f.get_estado_display }}</span></td>
+          <td>{{ f.capturada_por|clave }}</td>
+          {% if puede_capturar %}
+          <td>
+            {% if f.estado == "SOLICITADA" %}
+            <details class="desplegable-suave">
+              <summary>Registrar número</summary>
+              <form method="post" action="{% url 'operacion:emitir_factura' f.pk %}" class="fila separacion-arriba">
+                {% csrf_token %}
+                <input name="serie" type="text" value="{{ f.serie }}" maxlength="5" class="campo-mini mayusculas" aria-label="Serie">
+                <input name="numero" type="text" required maxlength="20" class="campo-mini" placeholder="Número" aria-label="Número">
+                <input name="fecha" type="date" aria-label="Fecha de la factura">
+                <button type="submit" class="boton boton-primario boton-chico">Guardar</button>
+              </form>
+            </details>
+            {% endif %}
+            {% if f.estado != "CANCELADA" %}
+            <details class="desplegable">
+              <summary>Cancelar</summary>
+              <form method="post" action="{% url 'operacion:cancelar_factura' f.pk %}" class="fila separacion-arriba" data-confirmar="¿Cancelar la factura {{ f }}? Sus pases quedarán sin factura.">
+                {% csrf_token %}
+                <input name="motivo" type="text" required minlength="5" placeholder="Motivo" aria-label="Motivo de la cancelación">
+                <button type="submit" class="boton boton-peligro boton-chico">Cancelar factura</button>
+              </form>
+            </details>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if capturadas.paginator.num_pages > 1 %}
+  <nav class="paginacion" aria-label="Páginas">
+    {% if capturadas.has_previous %}<a class="boton boton-secundario boton-chico" href="?estado={{ estado }}&amp;pagina={{ capturadas.previous_page_number }}">Anterior</a>{% endif %}
+    <span>Página {{ capturadas.number }} de {{ capturadas.paginator.num_pages }}</span>
+    {% if capturadas.has_next %}<a class="boton boton-secundario boton-chico" href="?estado={{ estado }}&amp;pagina={{ capturadas.next_page_number }}">Siguiente</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="tarjeta vacio">{% icono "documento" "grande" %}<strong>Sin facturas</strong>Aquí aparecerán las facturas capturadas.</div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/facturas.js' %}" defer></script>{% endblock %}

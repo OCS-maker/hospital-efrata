@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}Directorio de pacientes{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Directorio de pacientes</h1>
+    <p>{{ total_directorio }} paciente{{ total_directorio|pluralize }}, cada uno con su ID único. Busca por nombre (aunque tenga faltas de ortografía), por ID o por teléfono.</p>
+  </div>
+  <div class="acciones">
+    {% if perms.pacientes.fusionar_pacientes %}<a class="boton boton-secundario" href="{% url 'pacientes:duplicados' %}">{% icono "enlazar" %}Posibles duplicados</a>{% endif %}
+    {% if perms.pacientes.add_paciente %}<a class="boton boton-primario" href="{% url 'pacientes:nuevo' %}">{% icono "usuario-mas" %}Nuevo paciente</a>{% endif %}
+  </div>
+</div>
+
+<form method="get" class="buscador-grande" role="search">
+  <label class="solo-lector" for="q">Buscar paciente</label>
+  {% icono "buscar" %}
+  <input id="q" type="search" name="q" value="{{ q }}" placeholder="Ej. Maria Sanches, 1532 o 55 1234 5678" autocomplete="off" autofocus>
+  <button type="submit" class="boton boton-primario">Buscar</button>
+</form>
+
+<div class="fila entre separacion-grande separacion-abajo">
+  <h2>{% if q %}Resultados para «{{ q }}»{% else %}Registrados recientemente{% endif %}</h2>
+  {% if q %}<a class="boton boton-fantasma boton-chico" href="{% url 'pacientes:lista' %}">Limpiar búsqueda</a>{% endif %}
+</div>
+
+{% if resultados %}
+<div class="tabla-envoltura">
+  <table class="tabla">
+    <thead><tr><th class="num">ID</th><th>Paciente</th><th>Edad</th><th>Teléfono</th><th>Municipio</th><th>Empresa</th><th>Última visita</th><th></th></tr></thead>
+    <tbody>
+      {% for p in resultados %}
+      <tr>
+        <td class="num negritas">{{ p.pk }}</td>
+        <td class="celda-paciente"><a class="negritas" href="{% url 'pacientes:detalle' p.pk %}">{{ p.nombre_completo }}</a>{% if p.fecha_nacimiento %}<br><small class="tenue">Nació el {{ p.fecha_nacimiento|date:"d/m/Y" }}</small>{% endif %}</td>
+        <td>{{ p.edad_texto|default:"—" }}</td>
+        <td>{{ p.telefono|telefono|default:"—" }}</td>
+        <td>{{ p.municipio|default:"—" }}</td>
+        <td>{{ p.empresa.nombre|default:"PARTICULAR" }}</td>
+        <td>{% if p.ultima_visita %}{{ p.ultima_visita|date:"d/m/Y" }}{% else %}<span class="tenue">Sin visitas</span>{% endif %}</td>
+        <td class="derecha">{% if perms.operacion.registrar_paciente %}<a class="boton boton-secundario boton-chico" href="{% url 'operacion:recepcion' %}?paciente={{ p.pk }}">Registrar visita</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="tarjeta vacio">
+  {% icono "buscar" "grande" %}
+  <strong>{% if q %}No encontramos a nadie con «{{ q }}»{% else %}Todavía no hay pacientes{% endif %}</strong>
+  {% if q %}Prueba solo con un apellido y el nombre, o con el teléfono.{% endif %}
+  {% if perms.pacientes.add_paciente %}<p class="separacion-arriba"><a class="boton boton-primario" href="{% url 'pacientes:nuevo' %}">{% icono "usuario-mas" %}Dar de alta un paciente</a></p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

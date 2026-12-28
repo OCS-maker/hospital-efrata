@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}No encontrado{% endblock %}
+{% block contenido %}
+<div class="pagina-error">
+  <p class="codigo">Error 404</p>
+  <h1>No encontramos esa página</h1>
+  <p>Puede que el registro ya no exista o que la dirección esté incompleta.</p>
+  <a class="boton boton-primario" href="{% url 'inicio' %}">Ir a mi pantalla</a>
+</div>
+{% endblock %}

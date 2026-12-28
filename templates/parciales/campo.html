@@ -1,0 +1,6 @@
+<div class="campo{% if clase %} {{ clase }}{% endif %}{% if campo.errors %} con-error{% endif %}">
+  <label for="{{ campo.id_for_label }}">{{ etiqueta|default:campo.label|capfirst }}{% if not campo.field.required and not obligatorio %} <span class="opcional">(opcional)</span>{% endif %}</label>
+  {{ campo }}
+  {% if ayuda %}<span class="ayuda">{{ ayuda }}</span>{% elif campo.help_text %}<span class="ayuda">{{ campo.help_text }}</span>{% endif %}
+  {% for error in campo.errors %}<p class="mensaje-error">{{ error }}</p>{% endfor %}
+</div>

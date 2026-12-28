@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% load static efrata l10n %}
+{% block titulo %}Corte de caja{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Corte de caja</h1>
+    <p>Lo cobrado el {{ fecha|date:"d/m/Y" }} en el turno {{ turno }} que todavía no entra en un corte. {% if puede_cerrar %}Al cerrarlo, esos cobros quedan bloqueados.{% else %}Solo Cierre y facturación puede cerrar el corte; aquí puedes revisar lo cobrado.{% endif %}</p>
+  </div>
+  <form method="get" class="fila no-imprimir" aria-label="Elegir fecha y turno">
+    <div class="campo"><label for="fecha">Fecha</label><input id="fecha" type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="turno">Turno</label>
+      <select id="turno" name="turno">{% for t in "123" %}<option value="{{ t }}"{% if t == turno|stringformat:"s" %} selected{% endif %}>Turno {{ t }}</option>{% endfor %}</select>
+    </div>
+    <button type="submit" class="boton boton-secundario alinear-abajo">Ver</button>
+  </form>
+</div>
+
+{% if pendientes_otros %}
+<div class="aviso aviso-advertencia separacion-abajo">{% icono "alerta" %}
+  <div>Hay cobros sin corte en otros turnos:
+    {% for p in pendientes_otros %}<a href="?fecha={{ p.fecha|date:'Y-m-d' }}&amp;turno={{ p.turno }}">{{ p.fecha|date:"d/m" }} turno {{ p.turno }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+  </div>
+</div>
+{% endif %}
+
+<div class="indicadores">
+  {% for valor, texto in metodos %}
+  <div class="indicador"><span>{{ texto }}</span><strong>{{ resumen.totales|get:valor|moneda }}</strong></div>
+  {% endfor %}
+  <div class="indicador"><span>Salidas de efectivo</span><strong class="texto-peligro">{{ resumen.total_salidas|moneda }}</strong><small>Pagos a médicos en efectivo</small></div>
+  <div class="indicador destacado"><span>Efectivo que debe haber</span><strong>{{ resumen.efectivo_neto|moneda }}</strong><small>Más el fondo inicial</small></div>
+  <div class="indicador"><span>Total cobrado</span><strong>{{ resumen.total_cobrado|moneda }}</strong><small>{{ resumen.numero_pagos }} pago{{ resumen.numero_pagos|pluralize }}</small></div>
+  <div class="indicador"><span>Pagó directo al médico</span><strong>{{ resumen.directo_medico|moneda }}</strong><small>No entra a la caja</small></div>
+</div>
+
+<div class="dos-columnas separacion-grande">
+  <div class="pila">
+    {% if resumen.por_cajero %}
+    <section class="tarjeta" aria-labelledby="titulo-cajeros">
+      <div class="tarjeta__encabezado"><h2 id="titulo-cajeros">Por cajera</h2></div>
+      <div class="tabla-envoltura sin-borde">
+        <table class="tabla densa">
+          <thead><tr><th>Clave</th>{% for valor, texto in metodos %}<th class="num">{{ texto }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+          <tbody>
+            {% for c in resumen.por_cajero %}
+            <tr><td class="negritas">{{ c.clave }}</td>{% for valor, texto in metodos %}<td class="num">{{ c.totales|get:valor|moneda }}</td>{% endfor %}<td class="num negritas">{{ c.total|moneda }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="tarjeta" aria-labelledby="titulo-pagos">
+      <div class="tarjeta__encabezado"><h2 id="titulo-pagos">Cobros del turno</h2></div>
+      {% if resumen.pagos %}
+      <div class="tabla-envoltura sin-borde">
+        <table class="tabla densa">
+          <thead><tr><th>Hora</th><th>Folio</th><th>Paciente</th><th>Servicio</th><th>Forma</th><th class="num">Monto</th><th>Ref.</th><th>Cajera</th></tr></thead>
+          <tbody>
+            {% for pago in resumen.pagos %}
+            <tr>
+              <td>{{ pago.creado|time:"H:i" }}</td>
+              <td class="negritas"><a href="{% url 'operacion:registro_detalle' pago.pase.registro_id %}">{{ pago.pase.folio }}</a></td>
+              <td>{{ pago.pase.registro.paciente.nombre_completo }}</td>
+              <td class="celda-concepto">{{ pago.pase.especialidad }} · {{ pago.pase.concepto|truncatechars:40 }}</td>
+              <td>{{ pago.get_metodo_display }}</td>
+              <td class="num">{{ pago.monto|moneda }}</td>
+              <td>{{ pago.referencia|default:"—" }}</td>
+              <td>{{ pago.cajero|clave }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="tarjeta__cuerpo tenue">No hay cobros abiertos en este turno.</div>
+      {% endif %}
+    </section>
+
+    {% if resumen.salidas %}
+    <section class="tarjeta" aria-labelledby="titulo-salidas">
+      <div class="tarjeta__encabezado"><h2 id="titulo-salidas">Salidas de efectivo</h2></div>
+      <div class="tabla-envoltura sin-borde">
+        <table class="tabla densa">
+          <thead><tr><th>Hora</th><th>Concepto</th><th class="num">Monto</th><th>Registró</th></tr></thead>
+          <tbody>
+            {% for s in resumen.salidas %}
+            <tr><td>{{ s.creado|time:"H:i" }}</td><td>{{ s.concepto }}</td><td class="num">{{ s.monto|moneda }}</td><td>{{ s.usuario|clave }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="pila">
+    {% if puede_cerrar %}
+    <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-cerrar">
+      <h2 id="titulo-cerrar" class="separacion-abajo">Cerrar el corte</h2>
+      {% if resumen.numero_pagos or resumen.salidas %}
+      <form method="post" action="{% url 'operacion:cerrar_corte' %}" class="pila-chica" data-corte
+            data-efectivo="{{ resumen.totales.EFECTIVO|unlocalize }}" data-salidas="{{ resumen.total_salidas|unlocalize }}"
+            data-confirmar="¿Cerrar el corte del turno {{ turno }}? Después ya no se pueden cancelar estos cobros.">
+        {% csrf_token %}
+        <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}">
+        <input type="hidden" name="turno" value="{{ turno }}">
+        <div class="campo"><label for="fondo">Fondo inicial de caja</label>
+          <div class="input-dinero"><input id="fondo" name="fondo_inicial" type="text" inputmode="decimal" value="0" autocomplete="off" data-fondo></div></div>
+        <div class="campo"><label for="contado">Efectivo contado</label>
+          <div class="input-dinero"><input id="contado" name="efectivo_contado" type="text" inputmode="decimal" required autocomplete="off" data-contado></div>
+          <span class="ayuda">Cuenta billetes y monedas antes de escribir.</span></div>
+        <dl class="cuadre" aria-live="polite">
+          <div><dt>Debe haber</dt><dd data-esperado>{{ resumen.efectivo_neto|moneda }}</dd></div>
+          <div data-caja-diferencia><dt>Diferencia</dt><dd data-diferencia>—</dd></div>
+        </dl>
+        <div class="campo"><label for="observaciones">Observaciones <span class="opcional">(opcional)</span></label>
+          <textarea id="observaciones" name="observaciones" rows="3" placeholder="Explica cualquier diferencia"></textarea></div>
+        <button type="submit" class="boton boton-primario boton-bloque">{% icono "candado" %}Cerrar corte</button>
+      </form>
+      {% else %}
+      <p class="tenue">No hay nada que cerrar en este turno.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="tarjeta" aria-labelledby="titulo-cortes">
+      <div class="tarjeta__encabezado"><h2 id="titulo-cortes">Cortes anteriores</h2></div>
+      {% if cortes %}
+      <ul class="lista-simple">
+        {% for c in cortes %}
+        <li><a href="{% url 'operacion:corte_detalle' c.pk %}"><span><strong>{{ c.fecha|date:"d/m/Y" }} · turno {{ c.turno }}</strong><small>{{ c.realizado_por|clave }} · {{ c.numero_pagos }} pagos</small></span>
+          <span class="{% if c.diferencia < 0 %}texto-peligro{% elif c.diferencia > 0 %}texto-ok{% else %}tenue{% endif %}">{% if c.diferencia %}{{ c.diferencia|moneda }}{% else %}Cuadró{% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="tarjeta__cuerpo tenue">Aún no hay cortes cerrados.</div>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/corte.js' %}" defer></script>{% endblock %}

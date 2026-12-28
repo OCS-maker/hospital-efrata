@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load static efrata %}
+{% block titulo %}Caja{% endblock %}
+{% block contenido %}
+<div class="caja" data-caja data-seleccionado="{{ seleccionado }}">
+  <aside class="cola" aria-labelledby="titulo-cola">
+    <div class="cola__encabezado">
+      <h1 id="titulo-cola" class="titulo-cola">Cola de caja<span class="contador" data-contador>0</span></h1>
+      <span class="en-vivo" data-en-vivo>Al momento</span>
+    </div>
+    <ul class="cola__lista" data-cola aria-live="polite"></ul>
+  </aside>
+
+  <section class="cobro" data-panel aria-live="polite">
+    <div class="tarjeta vacio">
+      {% icono "cola" "grande" %}
+      <strong>Selecciona un paciente de la cola</strong>
+      Aquí verás sus servicios para cobrar e imprimir los pases. La cola se actualiza sola.
+    </div>
+  </section>
+</div>
+
+<section class="cobrados-hoy" aria-labelledby="titulo-cobrados">
+  <div class="fila entre separacion-abajo">
+    <h2 id="titulo-cobrados">Cobrados hoy</h2>
+    <a class="boton boton-secundario boton-chico" href="{% url 'operacion:corte' %}">{% icono "billete" "chico" %}Ver corte del turno</a>
+  </div>
+  {% if cobrados %}
+  <div class="tabla-envoltura">
+    <table class="tabla densa">
+      <thead><tr><th>Folio</th><th>Hora</th><th>Paciente</th><th>Servicio</th><th class="num">Total</th><th class="num">Pagado</th><th>Cajero</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        {% for p in cobrados %}
+        <tr class="{% if p.estado == 'CANCELADO' %}cancelado{% endif %}">
+          <td class="negritas">{{ p.folio }}</td>
+          <td class="num">{{ p.cobrado_en|time:"H:i" }}</td>
+          <td><a href="{% url 'operacion:registro_detalle' p.registro_id %}">{{ p.registro.paciente.nombre_completo }}</a></td>
+          <td class="concepto">{{ p.especialidad }} · {{ p.concepto|truncatechars:48 }}</td>
+          <td class="num">{{ p.total|moneda }}</td>
+          <td class="num">{{ p.pagado|moneda }}</td>
+          <td>{{ p.cajero.perfil.clave|default:p.cajero.username }}</td>
+          <td><span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span></td>
+          <td>{% if p.estado != 'CANCELADO' %}<a class="boton boton-fantasma boton-chico" href="{% url 'operacion:imprimir_registro' p.registro_id %}?folio={{ p.folio }}">{% icono "imprimir" "chico" %}Reimprimir</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="tarjeta vacio"><strong>Aún no hay cobros hoy</strong>Los pases cobrados aparecerán aquí para reimprimirlos.</div>
+  {% endif %}
+</section>
+{{ cola|json_script:"cola-inicial" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/caja.js' %}" defer></script>{% endblock %}

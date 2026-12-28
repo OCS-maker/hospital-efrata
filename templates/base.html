@@ -1,0 +1,56 @@
+{% load static efrata %}<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block titulo %}Sistema interno{% endblock %} · Hospital Efrata</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block clase_body %}{% endblock %}" data-iconos="{% static 'img/iconos.svg' %}">
+  <a class="solo-lector" href="#contenido">Saltar al contenido</a>
+  {% if user.is_authenticated %}
+  <header class="barra">
+    <a class="marca" href="{% url 'inicio' %}" aria-label="Hospital Efrata, inicio">
+      <img class="marca__cruz" src="{% static 'img/cruz.svg' %}" alt="" width="30" height="30">
+      <span class="marca__texto"><small>Hospital</small><strong>Efrata</strong></span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      {% for item in menu_principal %}<a href="{{ item.url }}"{% if item.activo %} aria-current="page"{% endif %}>{{ item.nombre }}</a>{% endfor %}
+    </nav>
+    <div class="barra__usuario">
+      <span class="turno" title="Turno según la hora del servidor">{% icono "reloj" "chico" %}Turno {{ turno_actual }}</span>
+      <details class="menu-usuario" data-menu>
+        <summary aria-label="Menú de {{ user.get_full_name|default:user.username }}"><span class="avatar">{{ clave_usuario }}</span></summary>
+        <div class="menu-usuario__panel">
+          <div class="quien">
+            <strong>{{ user.get_full_name|default:user.username }}</strong><br>
+            <small class="tenue">{{ user.groups.all|join:", "|default:"Sin rol asignado" }}</small>
+          </div>
+          <a href="{% url 'cuentas:cambiar_contrasena' %}">{% icono "candado" "chico" %}Cambiar contraseña</a>
+          {% if es_admin %}<a href="{% url 'admin:index' %}">{% icono "lista" "chico" %}Catálogos y usuarios</a>{% endif %}
+          <form method="post" action="{% url 'cuentas:logout' %}">{% csrf_token %}
+            <button type="submit">{% icono "salir" "chico" %}Cerrar sesión</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  </header>
+  {% endif %}
+  <main id="contenido" class="contenido {% block clase_contenido %}{% endblock %}">
+    {% if messages %}
+    <div class="avisos" role="status">
+      {% for mensaje in messages %}
+      <div class="aviso aviso-{{ mensaje.tags }}">{% icono mensaje.tags|icono_aviso %}<div>{{ mensaje }}</div></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+  <script src="{% static 'js/app.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

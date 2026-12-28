@@ -1,0 +1,113 @@
+{% load efrata l10n %}
+<form method="post" action="{% url 'operacion:cobrar' registro.pk %}" class="pila" data-form-cobro
+      data-descuento-max="{{ descuento_maximo|unlocalize }}" data-puede-autorizar="{{ puede_autorizar|yesno:'1,0' }}">
+  {% csrf_token %}
+  <div class="tarjeta tarjeta__cuerpo">
+    <div class="cobro__paciente">
+      <div>
+        <span class="estado estado-{{ registro.estado }}">{{ registro.get_estado_display }}</span>
+        <h2 class="separacion-arriba">{{ registro.paciente.nombre_completo }}</h2>
+        <div class="datos">
+          ID {{ registro.paciente_id }}{% if registro.paciente.edad_texto %} · {{ registro.paciente.edad_texto }}{% endif %}
+          · {{ registro.empresa }} · Registró {{ registro.recepcionista.perfil.clave|default:registro.recepcionista.username }}
+          a las {{ registro.creado|time:"H:i" }} · {{ registro.numero }}
+        </div>
+      </div>
+      <div class="acciones">
+        <a class="boton boton-fantasma boton-chico" href="{% url 'operacion:registro_detalle' registro.pk %}">Ver registro</a>
+      </div>
+    </div>
+    {% if registro.observaciones %}<div class="observacion"><strong>Nota de recepción:</strong> {{ registro.observaciones }}</div>{% endif %}
+    {% if por_cobrar|length > 0 %}
+    <div class="fila separacion-arriba">
+      <label class="etiqueta" for="forma-todos">Forma de pago para todos</label>
+      <select id="forma-todos" class="selector-compacto" data-forma-todos>
+        {% for valor, texto in metodos %}<option value="{{ valor }}">{{ texto }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+
+  {% for pase in pases %}
+  <div class="pase-cobro" data-pase="{{ pase.pk }}" data-saldo="{{ pase.saldo|unlocalize }}" data-costo="{{ pase.costo|unlocalize }}" data-primer-cobro="{% if pase.folio %}0{% else %}1{% endif %}">
+    <div class="pase-cobro__cabeza">
+      {% if pase.estado == "PENDIENTE" or pase.estado == "PARCIAL" %}
+      <label class="casilla"><input type="checkbox" name="pases" value="{{ pase.pk }}" checked data-incluir><span class="solo-lector">Cobrar {{ pase.concepto }}</span></label>
+      {% else %}
+      <span class="estado estado-{{ pase.estado }}">{{ pase.get_estado_display }}</span>
+      {% endif %}
+      <div>
+        <div class="area">{{ pase.especialidad }}{% if pase.medico %} · {{ pase.medico.clave }}{% endif %}</div>
+        <div class="concepto">{{ pase.concepto }}</div>
+        {% if pase.precio_manual %}<small class="texto-peligro">Incluye un precio que recepción escribió a mano. Confírmalo.</small>{% endif %}
+        {% if pase.folio %}<small class="tenue">Folio {{ pase.folio }} · Pagado {{ pase.pagado|moneda }} · Resta {{ pase.saldo|moneda }}</small>{% endif %}
+      </div>
+      <div class="costo" data-mostrar-total>{{ pase.saldo|moneda }}</div>
+    </div>
+    {% if pase.estado == "PENDIENTE" or pase.estado == "PARCIAL" %}
+    <div class="pase-cobro__cuerpo">
+      {% if not pase.folio %}
+      <div class="grid-4">
+        <div class="campo"><label for="costo_{{ pase.pk }}">Costo</label><div class="input-dinero"><input id="costo_{{ pase.pk }}" type="text" value="{{ pase.costo|unlocalize }}" readonly></div></div>
+        <div class="campo"><label for="descuento_{{ pase.pk }}">Descuento</label><div class="input-porcentaje"><input id="descuento_{{ pase.pk }}" name="descuento_{{ pase.pk }}" type="text" inputmode="decimal" value="0" data-descuento autocomplete="off"></div></div>
+        <div class="campo"><label for="honorario_{{ pase.pk }}">Honorario médico</label><div class="input-dinero"><input id="honorario_{{ pase.pk }}" name="honorario_{{ pase.pk }}" type="text" inputmode="decimal" value="{{ pase.honorario|unlocalize }}" autocomplete="off" data-honorario></div></div>
+        <div class="campo"><label for="autorizacion_{{ pase.pk }}">Autorización <span class="opcional">(aseg.)</span></label><input id="autorizacion_{{ pase.pk }}" name="autorizacion_{{ pase.pk }}" type="text" autocomplete="off"></div>
+        <div class="campo completo" data-motivo hidden>
+          <label for="motivo_{{ pase.pk }}">Motivo del descuento</label>
+          <input id="motivo_{{ pase.pk }}" name="motivo_{{ pase.pk }}" type="text" autocomplete="off" placeholder="Ej. convenio, empleado, autorizado por dirección">
+          <span class="ayuda" data-ayuda-descuento>Hasta {{ descuento_maximo|floatformat:"-2" }} % sin autorización.</span>
+        </div>
+      </div>
+      <label class="casilla"><input type="checkbox" name="directo_{{ pase.pk }}" value="1" data-directo><span>El paciente <strong>paga directo al médico</strong> su honorario. Caja solo cobra la parte del hospital y el servicio queda en azul turquesa en el concentrado.</span></label>
+      {% endif %}
+      <div class="pila-chica" data-lineas>
+        {% for n in lineas_pago %}
+        <div class="linea-pago" data-linea{% if not forloop.first %} hidden{% endif %}>
+          <div class="campo">
+            <label for="metodo_{{ pase.pk }}_{{ n }}">Forma de pago</label>
+            <select id="metodo_{{ pase.pk }}_{{ n }}" name="metodo_{{ pase.pk }}_{{ n }}" data-metodo>
+              {% for valor, texto in metodos %}<option value="{{ valor }}">{{ texto }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="campo">
+            <label for="monto_{{ pase.pk }}_{{ n }}">Monto</label>
+            <div class="input-dinero"><input id="monto_{{ pase.pk }}_{{ n }}" name="monto_{{ pase.pk }}_{{ n }}" type="text" inputmode="decimal" autocomplete="off" data-monto{% if forloop.first %} value="{{ pase.saldo|unlocalize }}"{% endif %}></div>
+          </div>
+          <div class="campo">
+            <label for="ref_{{ pase.pk }}_{{ n }}">Referencia <span class="opcional">(opcional)</span></label>
+            <input id="ref_{{ pase.pk }}_{{ n }}" name="ref_{{ pase.pk }}_{{ n }}" type="text" autocomplete="off" placeholder="Autorización o folio" data-ref>
+          </div>
+          {% if forloop.first %}<span></span>{% else %}<button type="button" class="boton boton-fantasma boton-chico" data-quitar-linea aria-label="Quitar esta forma de pago">{% icono "x" "chico" %}</button>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="fila entre">
+        <button type="button" class="enlace-boton" data-dividir>Dividir el pago en otra forma</button>
+        <label class="casilla"><input type="checkbox" name="anticipo_{{ pase.pk }}" value="1" data-anticipo><span>Es un anticipo (queda saldo)</span></label>
+      </div>
+      <p class="mensaje-error" data-error-pase hidden></p>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if por_cobrar %}
+  <div class="cobro__pie">
+    <div class="cobro__totales">
+      <div><span>Total a cobrar</span><strong class="num" data-total-cobrar>$0.00</strong></div>
+      <div><span><label for="efectivo-recibido">Efectivo recibido</label></span><div class="input-dinero"><input id="efectivo-recibido" type="text" inputmode="decimal" autocomplete="off" data-recibido></div></div>
+      <div data-caja-cambio><span data-etiqueta-cambio>Cambio</span><strong class="num" data-cambio>$0.00</strong></div>
+    </div>
+    <button type="submit" class="boton boton-primario boton-grande" data-cobrar>{% icono "imprimir" %}Cobrar e imprimir</button>
+  </div>
+  {% endif %}
+</form>
+{% if perms.operacion.cancelar_servicio or registro.estado == "PENDIENTE" %}
+<form method="post" action="{% url 'operacion:cancelar_registro' registro.pk %}" class="fila separacion-arriba no-imprimir" data-confirmar="¿Cancelar todo el registro {{ registro.numero }}? El paciente tendría que registrarse de nuevo.">
+  {% csrf_token %}
+  <input type="hidden" name="siguiente" value="{% url 'operacion:caja' %}">
+  <label class="solo-lector" for="motivo-cancelar">Motivo de la cancelación</label>
+  <input id="motivo-cancelar" name="motivo" type="text" placeholder="Motivo para cancelar el registro (ej. el paciente se retiró)" class="campo-motivo" required minlength="5">
+  <button type="submit" class="boton boton-peligro boton-chico">{% icono "papelera" "chico" %}Cancelar registro</button>
+</form>
+{% endif %}

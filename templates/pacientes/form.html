@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>{{ titulo }}</h1>
+    <p>{% if paciente %}{{ paciente.nombre_completo }}. Los cambios quedan en la bitácora.{% else %}Escribe el nombre tal como aparece en su identificación. El sistema avisa si ya existe alguien parecido para no repetir el ID.{% endif %}</p>
+  </div>
+  <div class="acciones">
+    <a class="boton boton-fantasma" href="{% if paciente %}{% url 'pacientes:detalle' paciente.pk %}{% else %}{% url 'pacientes:lista' %}{% endif %}">Cancelar</a>
+  </div>
+</div>
+
+<form method="post" class="formulario-paciente pila" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="aviso aviso-error">{% icono "alerta" %}<div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+
+  {% if similares %}
+  <section class="similares alto" aria-labelledby="titulo-similares">
+    <h2 id="titulo-similares" class="fila">{% icono "alerta" %}¿Es alguno de estos pacientes?</h2>
+    <p class="ayuda">Si es la misma persona, ábrela y registra la visita con su ID. No la des de alta otra vez.</p>
+    <ul>
+      {% for s in similares %}
+      <li>
+        <div><strong>ID {{ s.id }} · {{ s.nombre_completo }}</strong>
+          <div class="razones">{{ s.razones|join:" · " }}{% if s.edad %} · {{ s.edad }}{% endif %}{% if s.telefono %} · Tel. {{ s.telefono|telefono }}{% endif %}</div></div>
+        <a class="boton boton-secundario boton-chico" href="{{ s.url }}">Es esta persona</a>
+      </li>
+      {% endfor %}
+    </ul>
+    <label class="casilla separacion-arriba"><input type="checkbox" name="confirmar_nuevo" value="1"><span>Revisé la lista y <strong>es otra persona</strong>. Guardar como paciente nuevo.</span></label>
+  </section>
+  {% endif %}
+
+  <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-persona">
+    <h2 id="titulo-persona" class="seccion-titulo">Persona</h2>
+    <div class="grid-3">
+      {% include "parciales/campo.html" with campo=form.nombre etiqueta="Nombre(s)" %}
+      {% include "parciales/campo.html" with campo=form.apellido_paterno etiqueta="Apellido paterno" %}
+      {% include "parciales/campo.html" with campo=form.apellido_materno etiqueta="Apellido materno" %}
+      {% include "parciales/campo.html" with campo=form.fecha_nacimiento etiqueta="Fecha de nacimiento" %}
+      <fieldset class="campo">
+        <legend class="etiqueta">Sexo <span class="opcional">(opcional)</span></legend>
+        <div class="selector">
+          {% for radio in form.sexo %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}
+        </div>
+        {% for error in form.sexo.errors %}<p class="mensaje-error">{{ error }}</p>{% endfor %}
+      </fieldset>
+      {% include "parciales/campo.html" with campo=form.curp etiqueta="CURP" %}
+      {% include "parciales/campo.html" with campo=form.tutor etiqueta="Padre, madre o tutor" ayuda="Obligatorio si es menor de edad." %}
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-contacto">
+    <h2 id="titulo-contacto" class="seccion-titulo">Contacto</h2>
+    <div class="grid-3">
+      {% include "parciales/campo.html" with campo=form.telefono etiqueta="Teléfono (WhatsApp)" ayuda="10 dígitos." %}
+      {% if not paciente %}{% include "parciales/campo.html" with campo=form.confirmar_telefono etiqueta="Confirma el teléfono" ayuda="Escríbelo otra vez para evitar errores." %}{% else %}{{ form.confirmar_telefono }}{% endif %}
+      {% include "parciales/campo.html" with campo=form.telefono_2 etiqueta="Otro teléfono" %}
+      {% include "parciales/campo.html" with campo=form.email etiqueta="Correo electrónico" %}
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-domicilio">
+    <h2 id="titulo-domicilio" class="seccion-titulo">Domicilio</h2>
+    <div class="grid-3">
+      {% include "parciales/campo.html" with campo=form.calle_numero etiqueta="Calle y número" %}
+      {% include "parciales/campo.html" with campo=form.colonia %}
+      {% include "parciales/campo.html" with campo=form.municipio %}
+      {% include "parciales/campo.html" with campo=form.codigo_postal etiqueta="Código postal" %}
+      {% include "parciales/campo.html" with campo=form.referencia etiqueta="Referencia del domicilio" clase="doble" %}
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-empresa">
+    <h2 id="titulo-empresa" class="seccion-titulo">Empresa y seguro</h2>
+    <div class="grid-3">
+      {% include "parciales/campo.html" with campo=form.empresa etiqueta="Empresa o convenio" obligatorio=True %}
+      {% include "parciales/campo.html" with campo=form.aseguradora %}
+      {% include "parciales/campo.html" with campo=form.titular etiqueta="Titular" ayuda="MISMO si el paciente es el titular." %}
+      {% include "parciales/campo.html" with campo=form.recomendacion etiqueta="¿Cómo nos conoció?" %}
+      {% include "parciales/campo.html" with campo=form.observaciones clase="doble" %}
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta__cuerpo">
+    <label class="casilla"><span class="solo-lector">Aviso de privacidad</span>{{ form.acepta_aviso_privacidad }}<span>El paciente <strong>leyó y acepta el aviso de privacidad</strong> del {{ hospital.nombre }} para el uso de sus datos personales y de salud.</span></label>
+    {% for error in form.acepta_aviso_privacidad.errors %}<p class="mensaje-error separacion-arriba">{{ error }}</p>{% endfor %}
+  </section>
+
+  <div class="acciones derecha-final">
+    <a class="boton boton-fantasma" href="{% if paciente %}{% url 'pacientes:detalle' paciente.pk %}{% else %}{% url 'pacientes:lista' %}{% endif %}">Cancelar</a>
+    <button type="submit" class="boton boton-primario boton-grande">{% icono "check" %}{% if paciente %}Guardar cambios{% else %}Guardar paciente{% endif %}</button>
+  </div>
+</form>
+{% endblock %}

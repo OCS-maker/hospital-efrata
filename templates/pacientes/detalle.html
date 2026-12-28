@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}{{ paciente.nombre_completo }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <span class="etiqueta-id">ID {{ paciente.pk }}</span>
+    <h1>{{ paciente.nombre_completo }}</h1>
+    <p>{% if paciente.edad_texto %}{{ paciente.edad_texto }} · {% endif %}{{ paciente.get_sexo_display|default:"Sexo sin dato" }} · {{ paciente.empresa.nombre|default:"PARTICULAR" }} · en el directorio desde {{ paciente.creado|date:"d/m/Y" }}</p>
+  </div>
+  <div class="acciones">
+    {% if perms.pacientes.change_paciente %}<a class="boton boton-secundario" href="{% url 'pacientes:editar' paciente.pk %}">{% icono "editar" %}Editar datos</a>{% endif %}
+    {% if perms.operacion.registrar_paciente %}<a class="boton boton-primario" href="{% url 'operacion:recepcion' %}?paciente={{ paciente.pk }}">{% icono "usuario-mas" %}Registrar visita</a>{% endif %}
+  </div>
+</div>
+
+{% if not paciente.acepta_aviso_privacidad %}
+<div class="aviso aviso-advertencia separacion-abajo">{% icono "alerta" %}<div>Este paciente aún no acepta el aviso de privacidad. Pídeselo en su siguiente visita.</div></div>
+{% endif %}
+
+<div class="dos-columnas{% if not perms.pacientes.fusionar_pacientes %} una-columna{% endif %}">
+  <div class="pila">
+    <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-datos">
+      <h2 id="titulo-datos" class="separacion-abajo">Datos del directorio</h2>
+      <dl class="ficha">
+        <div><dt>Fecha de nacimiento</dt><dd>{{ paciente.fecha_nacimiento|date:"d/m/Y"|default:"—" }}</dd></div>
+        <div><dt>Teléfono / WhatsApp</dt><dd>{{ paciente.telefono|telefono|default:"—" }}</dd></div>
+        <div><dt>Otro teléfono</dt><dd>{{ paciente.telefono_2|telefono|default:"—" }}</dd></div>
+        <div><dt>Correo</dt><dd>{{ paciente.email|default:"—" }}</dd></div>
+        <div><dt>CURP</dt><dd>{{ paciente.curp|default:"—" }}</dd></div>
+        <div><dt>Domicilio</dt><dd>{{ paciente.domicilio|default:"—" }}{% if paciente.codigo_postal %}, C.P. {{ paciente.codigo_postal }}{% endif %}</dd></div>
+        <div><dt>Referencia del domicilio</dt><dd>{{ paciente.referencia|default:"—" }}</dd></div>
+        <div><dt>Empresa</dt><dd>{{ paciente.empresa.nombre|default:"PARTICULAR" }}</dd></div>
+        <div><dt>Aseguradora</dt><dd>{{ paciente.aseguradora|default:"—" }}</dd></div>
+        <div><dt>Titular</dt><dd>{{ paciente.titular|default:"MISMO" }}</dd></div>
+        <div><dt>Cómo nos conoció</dt><dd>{{ paciente.recomendacion|default:"—" }}</dd></div>
+        {% if paciente.tutor %}<div><dt>Tutor o responsable</dt><dd>{{ paciente.tutor }}</dd></div>{% endif %}
+        <div><dt>Aviso de privacidad</dt><dd>{% if paciente.acepta_aviso_privacidad %}Aceptado{% if paciente.fecha_aviso_privacidad %} el {{ paciente.fecha_aviso_privacidad|date:"d/m/Y" }}{% endif %}{% else %}Pendiente{% endif %}</dd></div>
+        {% if paciente.observaciones %}<div class="completo"><dt>Observaciones</dt><dd>{{ paciente.observaciones|linebreaksbr }}</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-historial">
+      <div class="tarjeta__encabezado"><h2 id="titulo-historial">Visitas</h2>{% if pagina.paginator.count %}<span class="tenue">{{ pagina.paginator.count }} en total</span>{% endif %}</div>
+      {% if pagina.object_list %}
+      <ul class="historial">
+        {% for r in pagina %}
+        <li>
+          <a href="{% url 'operacion:registro_detalle' r.pk %}">
+            <div class="historial__cabeza">
+              <strong>{{ r.fecha|date:"d/m/Y" }} · {{ r.numero }}</strong>
+              <span class="estado estado-{{ r.estado }}">{{ r.get_estado_display }}</span>
+            </div>
+            <ul class="historial__servicios">
+              {% for p in r.pases.all %}
+              <li class="{% if p.estado == 'CANCELADO' %}tachado{% endif %}"><span>{% if p.folio %}Folio {{ p.folio }} · {% endif %}{{ p.especialidad }}{% if p.medico %} ({{ p.medico.clave }}){% endif %} · {{ p.concepto|truncatechars:60 }}</span><span class="num">{{ p.total|moneda }}</span></li>
+              {% endfor %}
+            </ul>
+            <small class="tenue">Registró {{ r.recepcionista|clave }} · turno {{ r.turno }} · {{ r.empresa }}</small>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if pagina.paginator.num_pages > 1 %}
+      <nav class="paginacion tarjeta__cuerpo" aria-label="Páginas del historial">
+        {% if pagina.has_previous %}<a class="boton boton-secundario boton-chico" href="?pagina={{ pagina.previous_page_number }}">Más recientes</a>{% endif %}
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="boton boton-secundario boton-chico" href="?pagina={{ pagina.next_page_number }}">Anteriores</a>{% endif %}
+      </nav>
+      {% endif %}
+      {% else %}
+      <div class="tarjeta__cuerpo tenue">Este paciente todavía no tiene visitas registradas.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if perms.pacientes.fusionar_pacientes %}
+  <aside class="pila">
+    <section class="tarjeta tarjeta__cuerpo" aria-labelledby="titulo-similares">
+      <h2 id="titulo-similares">¿Está duplicado?</h2>
+      {% if similares %}
+      <p class="ayuda separacion-abajo">Estos pacientes se parecen. Si son la misma persona, fusiónalos: el historial pasa a este ID y el otro deja de aparecer.</p>
+      <ul class="similares-lista">
+        {% for s in similares %}
+        <li class="nivel-{{ s.nivel }}">
+          <div><a class="negritas" href="{{ s.url }}">ID {{ s.id }} · {{ s.nombre_completo }}</a>
+            <small>{{ s.razones|join:" · " }}</small></div>
+          <form method="post" action="{% url 'pacientes:fusionar' paciente.pk %}" data-confirmar="¿Fusionar el ID {{ s.id }} dentro del ID {{ paciente.pk }}? Las visitas del ID {{ s.id }} pasarán a este paciente. No se puede deshacer desde aquí.">
+            {% csrf_token %}
+            <input type="hidden" name="duplicado_id" value="{{ s.id }}">
+            <button type="submit" class="boton boton-secundario boton-chico">Fusionar aquí</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="ayuda">No encontramos pacientes parecidos.</p>
+      {% endif %}
+      <form method="post" action="{% url 'pacientes:fusionar' paciente.pk %}" class="pila-chica separacion-grande" data-confirmar="¿Fusionar ese ID dentro del ID {{ paciente.pk }}? No se puede deshacer desde aquí.">
+        {% csrf_token %}
+        <div class="campo"><label for="duplicado-id">Fusionar otro ID</label>
+          <input id="duplicado-id" name="duplicado_id" type="text" inputmode="numeric" required placeholder="ID del duplicado">
+          <span class="ayuda">Úsalo si conoces el ID repetido.</span></div>
+        <button type="submit" class="boton boton-fantasma">{% icono "enlazar" "chico" %}Fusionar</button>
+      </form>
+    </section>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

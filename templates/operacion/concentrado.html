@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}Concentrado{% endblock %}
+{% block clase_contenido %}ancho{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Concentrado</h1>
+    <p>La base maestra: cada servicio con su folio, cobro, honorario y factura. Del {{ filtros.desde|date:"d/m/Y" }} al {{ filtros.hasta|date:"d/m/Y" }}.</p>
+  </div>
+  <div class="acciones no-imprimir">
+    <a class="boton boton-primario" href="{% url 'operacion:concentrado_excel' %}{% if consulta %}?{{ consulta }}{% endif %}">{% icono "descarga" %}Descargar Excel</a>
+  </div>
+</div>
+
+<form method="get" class="tarjeta tarjeta__cuerpo filtros-tarjeta no-imprimir" aria-label="Filtros">
+  <div class="filtros">
+    <div class="campo"><label for="f-desde">Desde</label><input id="f-desde" type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input id="f-hasta" type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="f-q">Paciente, folio o ID</label><input id="f-q" type="search" name="q" value="{{ filtros.q }}" placeholder="Ej. Sánchez o 1532"></div>
+    <div class="campo"><label for="f-turno">Turno</label>
+      <select id="f-turno" name="turno"><option value="">Todos</option>{% for t in "123" %}<option value="{{ t }}"{% if t == filtros.turno|stringformat:"s" %} selected{% endif %}>Turno {{ t }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-especialidad">Especialidad</label>
+      <select id="f-especialidad" name="especialidad"><option value="">Todas</option>{% for e in especialidades %}<option value="{{ e.id }}"{% if e.id == filtros.especialidad %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-medico">Médico</label>
+      <select id="f-medico" name="medico"><option value="">Todos</option>{% for m in medicos %}<option value="{{ m.id }}"{% if m.id == filtros.medico %} selected{% endif %}>{{ m.clave }} · {{ m.nombre }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-empresa">Empresa</label>
+      <select id="f-empresa" name="empresa"><option value="">Todas</option>{% for e in empresas %}<option value="{{ e.id }}"{% if e.id == filtros.empresa %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-recep">Recepción</label>
+      <select id="f-recep" name="recepcionista"><option value="">Todas</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == filtros.recepcionista %} selected{% endif %}>{{ u|clave }} · {{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-cajero">Caja</label>
+      <select id="f-cajero" name="cajero"><option value="">Todas</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == filtros.cajero %} selected{% endif %}>{{ u|clave }} · {{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-estado">Estado del cobro</label>
+      <select id="f-estado" name="estado"><option value="">Vigentes</option>{% for valor, texto in estados %}<option value="{{ valor }}"{% if valor == filtros.estado %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-honorario">Honorario</label>
+      <select id="f-honorario" name="honorario"><option value="">Todos</option>{% for valor, texto in honorarios %}<option value="{{ valor }}"{% if valor == filtros.honorario %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-metodo">Forma de pago</label>
+      <select id="f-metodo" name="metodo"><option value="">Todas</option>{% for valor, texto in metodos %}<option value="{{ valor }}"{% if valor == filtros.metodo %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-factura">Factura</label>
+      <select id="f-factura" name="factura"><option value="">Con y sin factura</option><option value="con"{% if filtros.factura == "con" %} selected{% endif %}>Con factura</option><option value="sin"{% if filtros.factura == "sin" %} selected{% endif %}>Sin factura</option></select></div>
+    <div class="acciones">
+      <button type="submit" class="boton boton-primario">{% icono "buscar" "chico" %}Filtrar</button>
+      <a class="boton boton-fantasma" href="{% url 'operacion:concentrado' %}">Limpiar</a>
+    </div>
+  </div>
+</form>
+
+<div class="indicadores separacion-arriba">
+  <div class="indicador"><span>Servicios</span><strong>{{ pagina.paginator.count }}</strong><small>Total {{ totales.total|moneda }}</small></div>
+  <div class="indicador destacado"><span>Cobrado</span><strong>{{ totales.pagado|moneda }}</strong></div>
+  <div class="indicador"><span>Efectivo</span><strong>{{ totales.metodos.EFECTIVO|moneda }}</strong></div>
+  <div class="indicador"><span>Tarjeta (TPV)</span><strong>{{ totales.tarjeta|moneda }}</strong></div>
+  <div class="indicador"><span>Transferencia</span><strong>{{ totales.metodos.TRANSFERENCIA|moneda }}</strong></div>
+  <div class="indicador"><span>Aseguradora</span><strong>{{ totales.metodos.ASEGURADORA|moneda }}</strong></div>
+  <div class="indicador marca-honorario azul"><span>Honorarios por pagar</span><strong>{{ totales.honorarios.POR_PAGAR|moneda }}</strong></div>
+  <div class="indicador marca-honorario verde"><span>Honorarios pagados</span><strong>{{ totales.honorarios.PAGADO|moneda }}</strong></div>
+  <div class="indicador marca-honorario turquesa"><span>Pagó directo al médico</span><strong>{{ totales.honorarios.DIRECTO|moneda }}</strong></div>
+  {% if totales.maquila %}<div class="indicador"><span>Maquila (laboratorio externo)</span><strong>{{ totales.maquila|moneda }}</strong></div>{% endif %}
+</div>
+
+<div class="fila entre separacion-grande separacion-abajo">
+  <div class="leyenda" aria-label="Colores del folio">
+    <span><i class="l-azul"></i>Entró al hospital, el hospital paga al médico</span>
+    <span><i class="l-turquesa"></i>El paciente pagó directo al médico</span>
+    <span><i class="l-verde"></i>Ya se le pagó al médico</span>
+  </div>
+  {% if pagina.paginator.num_pages > 1 %}<span class="tenue">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>{% endif %}
+</div>
+
+{% if pagina.object_list %}
+<div class="tabla-envoltura tabla-alta">
+  <table class="tabla densa tabla-concentrado">
+    <thead>
+      <tr>
+        <th>Fecha</th><th>T</th><th>Recep.</th><th>Folio</th><th class="num">ID</th><th>Paciente</th><th>Especialidad</th><th>Descripción</th><th>Médico</th><th>Empresa</th>
+        <th class="num">Desc.</th><th class="num">Total</th><th class="num">Efectivo</th><th class="num">TPV</th><th class="num">Transf.</th><th class="num">Honorario</th><th>M</th><th>Factura</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in pagina %}
+      <tr class="{% if p.estado == 'CANCELADO' %}cancelado{% endif %}">
+        <td>{{ p.registro.fecha|date:"d/m/y" }}</td>
+        <td>{{ p.registro.turno }}</td>
+        <td>{{ p.registro.recepcionista|clave }}</td>
+        <td class="negritas folio-{{ p.honorario_estado }}"><a href="{% url 'operacion:registro_detalle' p.registro_id %}">{{ p.folio|default:"—" }}</a></td>
+        <td class="num">{{ p.registro.paciente_id }}</td>
+        <td class="celda-paciente">{{ p.registro.paciente.nombre_completo }}</td>
+        <td>{{ p.especialidad }}</td>
+        <td class="celda-concepto concepto">{{ p.concepto }}</td>
+        <td>{{ p.medico.clave|default:"—" }}</td>
+        <td>{{ p.registro.empresa }}</td>
+        <td class="num">{% if p.descuento_pct %}{{ p.descuento_pct|porcentaje }} %{% endif %}</td>
+        <td class="num negritas">{{ p.total|moneda }}</td>
+        <td class="num">{% if p.efectivo %}{{ p.efectivo|moneda }}{% endif %}</td>
+        <td class="num">{% if p.tarjeta %}{{ p.tarjeta|moneda }}{% endif %}</td>
+        <td class="num">{% if p.transferencia %}{{ p.transferencia|moneda }}{% endif %}</td>
+        <td class="num">{% if p.honorario_estado != "NO_APLICA" %}<span class="honorario honorario-{{ p.honorario_estado }}">{{ p.honorario|moneda }}</span>{% endif %}</td>
+        <td>{{ p.clave_modalidad }}</td>
+        <td>{% if p.factura %}{{ p.factura.serie }}{{ p.factura.numero|default:" solicitada" }}{% else %}<span class="tenue">SF</span>{% endif %}</td>
+        <td><span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pagina.paginator.num_pages > 1 %}
+<nav class="paginacion" aria-label="Páginas">
+  {% if pagina.has_previous %}<a class="boton boton-secundario boton-chico" href="?{{ consulta }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+  <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boton boton-secundario boton-chico" href="?{{ consulta }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="tarjeta vacio">{% icono "lista" "grande" %}<strong>No hay servicios con estos filtros</strong>Prueba con otras fechas o quita algún filtro.</div>
+{% endif %}
+{% endblock %}

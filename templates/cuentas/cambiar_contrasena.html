@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Cambiar contraseña{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Cambiar contraseña</h1><p>Usa al menos 10 caracteres. No uses tu nombre ni solo números.</p></div></div>
+<form method="post" class="tarjeta tarjeta__cuerpo pila" novalidate>
+  {% csrf_token %}
+  {% for campo in form %}
+  <div class="campo{% if campo.errors %} error{% endif %}">
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {% if campo.errors %}<p class="mensaje-error">{{ campo.errors|join:" " }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="acciones"><button class="boton boton-primario" type="submit">Guardar contraseña</button></div>
+</form>
+{% endblock %}

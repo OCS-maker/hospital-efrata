@@ -1,0 +1,31 @@
+# Entorno de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Configuración local y secretos
+.env
+
+# Base de datos y respaldos: contienen datos de pacientes, nunca se suben
+datos/*
+!datos/.gitkeep
+respaldos/*
+!respaldos/.gitkeep
+*.sqlite3
+*.sqlite3-*
+*.dump
+*.xlsx
+*.xls
+
+# Archivos generados
+staticfiles/
+*.log
+.coverage
+htmlcov/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

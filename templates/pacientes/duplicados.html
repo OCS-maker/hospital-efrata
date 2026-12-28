@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}Posibles duplicados{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Posibles duplicados</h1>
+    <p>Pacientes cuyo nombre suena igual aunque se haya escrito distinto (por ejemplo, SÁNCHEZ y SANCHES). Revisa fecha de nacimiento y teléfono: si son la misma persona, conserva el ID con más visitas y fusiona el otro.</p>
+  </div>
+  <div class="acciones"><a class="boton boton-fantasma" href="{% url 'pacientes:lista' %}">{% icono "flecha" "atras" %}Directorio</a></div>
+</div>
+
+{% if grupos %}
+<div class="pila">
+  {% for grupo in grupos %}
+  <section class="tarjeta" aria-label="Grupo {{ forloop.counter }}">
+    <div class="tabla-envoltura sin-borde">
+      <table class="tabla densa">
+        <thead><tr><th class="num">ID</th><th>Paciente</th><th>Nacimiento</th><th>Teléfono</th><th>Municipio</th><th class="num">Visitas</th><th>Fusionar en este ID</th></tr></thead>
+        <tbody>
+          {% for p in grupo %}
+          <tr>
+            <td class="num negritas"><a href="{% url 'pacientes:detalle' p.pk %}">{{ p.pk }}</a></td>
+            <td class="celda-paciente">{{ p.nombre_completo }}</td>
+            <td>{{ p.fecha_nacimiento|date:"d/m/Y"|default:"—" }}</td>
+            <td>{{ p.telefono|telefono|default:"—" }}</td>
+            <td>{{ p.municipio|default:"—" }}</td>
+            <td class="num">{{ p.visitas }}</td>
+            <td>
+              <form method="post" action="{% url 'pacientes:fusionar' p.pk %}" class="fila" data-confirmar="¿Fusionar el ID elegido dentro del ID {{ p.pk }}? Sus visitas pasarán a {{ p.nombre_completo }}.">
+                {% csrf_token %}
+                <label class="solo-lector" for="dup-{{ p.pk }}">ID que se va a fusionar en {{ p.pk }}</label>
+                <select id="dup-{{ p.pk }}" name="duplicado_id" class="selector-compacto">
+                  {% for otro in grupo %}{% if otro.pk != p.pk %}<option value="{{ otro.pk }}">Traer ID {{ otro.pk }}</option>{% endif %}{% endfor %}
+                </select>
+                <button type="submit" class="boton boton-secundario boton-chico">{% icono "enlazar" "chico" %}Fusionar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tarjeta vacio">{% icono "check" "grande" %}<strong>No hay duplicados por nombre</strong>Ningún par de pacientes suena exactamente igual.</div>
+{% endif %}
+{% endblock %}

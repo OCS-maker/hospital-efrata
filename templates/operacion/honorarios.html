@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load static efrata l10n %}
+{% block titulo %}Honorarios médicos{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Honorarios médicos</h1>
+    <p>Lo que el hospital cobró por cada médico. Elige los servicios, registra cómo se le pagó y pasan de azul claro a verde en el concentrado.</p>
+  </div>
+</div>
+
+<nav class="segmentos no-imprimir" aria-label="Estado del honorario">
+  {% for valor, texto in estados_honorario %}
+  <a href="?estado={{ valor }}&amp;desde={{ filtros.desde|date:'Y-m-d' }}&amp;hasta={{ filtros.hasta|date:'Y-m-d' }}{% if filtros.medico %}&amp;medico={{ filtros.medico }}{% endif %}{% if filtros.especialidad %}&amp;especialidad={{ filtros.especialidad }}{% endif %}"
+     class="segmento segmento-{{ valor }}"{% if valor == estado %} aria-current="page"{% endif %}><i></i>{{ texto }}</a>
+  {% endfor %}
+</nav>
+
+<form method="get" class="tarjeta tarjeta__cuerpo filtros-tarjeta separacion-arriba no-imprimir" aria-label="Filtros">
+  <input type="hidden" name="estado" value="{{ estado }}">
+  <div class="filtros">
+    <div class="campo"><label for="f-desde">Desde</label><input id="f-desde" type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input id="f-hasta" type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="f-especialidad">Especialidad</label>
+      <select id="f-especialidad" name="especialidad"><option value="">Todas</option>{% for e in especialidades %}<option value="{{ e.id }}"{% if e.id == filtros.especialidad %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="f-medico">Médico</label>
+      <select id="f-medico" name="medico"><option value="">Todos</option>{% for m in medicos %}<option value="{{ m.id }}"{% if m.id == filtros.medico %} selected{% endif %}>{{ m.clave }} · {{ m.nombre }}</option>{% endfor %}</select></div>
+    <div class="acciones"><button type="submit" class="boton boton-primario">{% icono "buscar" "chico" %}Ver</button></div>
+  </div>
+</form>
+
+{% if por_medico %}
+<section class="separacion-grande" aria-labelledby="titulo-por-medico">
+  <h2 id="titulo-por-medico" class="separacion-abajo">Total por médico <span class="tenue">· {{ total|moneda }}</span></h2>
+  <ul class="tarjetas-medico">
+    {% for m in por_medico %}
+    <li><span class="clave">{{ m.medico__clave|default:"SIN MÉDICO" }}</span><span class="nombre">{{ m.medico__nombre|default:"Servicios sin médico asignado" }}</span><strong>{{ m.total|moneda }}</strong></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<form method="post" class="separacion-grande" data-honorarios>
+  {% csrf_token %}
+  <input type="hidden" name="consulta" value="{{ consulta }}">
+  {% if pases %}
+  <div class="tabla-envoltura">
+    <table class="tabla densa">
+      <thead>
+        <tr>
+          {% if estado == "POR_PAGAR" %}<th><label class="casilla"><input type="checkbox" data-todos aria-label="Seleccionar todos"></label></th>{% endif %}
+          <th>Folio</th><th>Fecha</th><th>Médico</th><th>Paciente</th><th>Servicio</th><th class="num">Cobrado</th><th class="num">Honorario</th>
+          {% if estado == "PAGADO" %}<th>Pagado el</th><th>Forma</th><th>Sem.</th><th>Recibo</th><th>Referencia</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pases %}
+        <tr>
+          {% if estado == "POR_PAGAR" %}<td><label class="casilla"><input type="checkbox" name="pases" value="{{ p.pk }}" data-monto="{{ p.honorario|unlocalize }}" aria-label="Pagar honorario del folio {{ p.folio }}"></label></td>{% endif %}
+          <td class="negritas folio-{{ p.honorario_estado }}"><a href="{% url 'operacion:registro_detalle' p.registro_id %}">{{ p.folio }}</a></td>
+          <td>{{ p.registro.fecha|date:"d/m/y" }}</td>
+          <td><strong>{{ p.medico.clave|default:"—" }}</strong></td>
+          <td class="celda-paciente">{{ p.registro.paciente.nombre_completo }}</td>
+          <td class="celda-concepto">{{ p.especialidad }} · {{ p.concepto|truncatechars:50 }}</td>
+          <td class="num">{{ p.pagado|moneda }}{% if p.estado == "PARCIAL" %}<br><small class="texto-peligro">Resta {{ p.saldo|moneda }}</small>{% endif %}</td>
+          <td class="num"><span class="honorario honorario-{{ p.honorario_estado }}">{{ p.honorario|moneda }}</span></td>
+          {% if estado == "PAGADO" %}
+          <td>{{ p.honorario_fecha_pago|date:"d/m/y" }}</td>
+          <td>{{ p.get_honorario_forma_display }}</td>
+          <td>{{ p.honorario_semana|default:"—" }}</td>
+          <td>{{ p.honorario_recibo|default:"—" }}</td>
+          <td>{{ p.honorario_referencia|default:"—" }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pases|length == 500 %}<p class="tenue separacion-arriba">Se muestran los primeros 500. Reduce las fechas o elige un médico.</p>{% endif %}
+
+  {% if estado == "POR_PAGAR" %}
+  <div class="barra-pago" data-barra-pago>
+    <div class="barra-pago__resumen"><span data-seleccion>Nada seleccionado</span><strong data-total-seleccion>$0.00</strong></div>
+    <div class="campo"><label for="h-fecha">Fecha de pago</label><input id="h-fecha" type="date" name="fecha_pago" value="{{ hoy|date:'Y-m-d' }}" required></div>
+    <div class="campo"><label for="h-forma">Cómo se pagó</label>
+      <select id="h-forma" name="forma" required>{% for valor, texto in formas %}<option value="{{ valor }}">{{ texto }}</option>{% endfor %}</select></div>
+    <div class="campo campo-corto"><label for="h-semana">Semana</label><input id="h-semana" type="text" name="semana" value="{{ hoy|date:'W' }}" maxlength="10"></div>
+    <div class="campo"><label for="h-recibo">Recibo de honorarios</label><input id="h-recibo" type="text" name="recibo" placeholder="RH-…" maxlength="60"></div>
+    <div class="campo"><label for="h-ref">Referencia</label><input id="h-ref" type="text" name="referencia" placeholder="Transferencia o cheque" maxlength="60"></div>
+    <button type="submit" class="boton boton-primario" data-pagar disabled data-confirmar="¿Registrar el pago de los honorarios seleccionados? Si es en efectivo, sale de la caja del turno.">{% icono "check" %}Registrar pago</button>
+  </div>
+  <p class="ayuda separacion-arriba">Si eliges <strong>efectivo de caja</strong>, el monto se descuenta del efectivo del corte del turno actual.</p>
+  {% endif %}
+  {% else %}
+  <div class="tarjeta vacio">{% icono "medico" "grande" %}<strong>{% if estado == "POR_PAGAR" %}No hay honorarios pendientes en estas fechas{% else %}No hay servicios en estas fechas{% endif %}</strong>Cambia las fechas o el médico para ver otros servicios.</div>
+  {% endif %}
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/honorarios.js' %}" defer></script>{% endblock %}

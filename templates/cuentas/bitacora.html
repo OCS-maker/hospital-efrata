@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load efrata %}
+{% block titulo %}Bitácora{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Bitácora</h1>
+    <p>Quién hizo qué y cuándo: entradas al sistema, registros, cobros, cancelaciones, reimpresiones, cortes y exportaciones. No se puede editar ni borrar.</p>
+  </div>
+</div>
+
+<form method="get" class="tarjeta tarjeta__cuerpo filtros-tarjeta" aria-label="Filtros">
+  <div class="filtros">
+    <div class="campo"><label for="b-accion">Acción</label>
+      <select id="b-accion" name="accion"><option value="">Todas</option>{% for a in acciones %}<option value="{{ a }}"{% if a == accion %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    <div class="campo doble"><label for="b-q">Contiene</label><input id="b-q" type="search" name="q" value="{{ q }}" placeholder="Folio, paciente, usuario…"></div>
+    <div class="acciones"><button type="submit" class="boton boton-primario">{% icono "buscar" "chico" %}Filtrar</button>{% if accion or q %}<a class="boton boton-fantasma" href="{% url 'cuentas:bitacora' %}">Limpiar</a>{% endif %}</div>
+  </div>
+</form>
+
+{% if pagina.object_list %}
+<div class="tabla-envoltura separacion-arriba">
+  <table class="tabla densa">
+    <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Descripción</th><th>IP</th></tr></thead>
+    <tbody>
+      {% for m in pagina %}
+      <tr>
+        <td class="sin-salto">{{ m.creado|date:"d/m/Y H:i:s" }}</td>
+        <td>{% if m.usuario %}{{ m.usuario|clave }} <small class="tenue">{{ m.usuario.username }}</small>{% else %}<span class="tenue">—</span>{% endif %}</td>
+        <td><span class="accion-bitacora accion-{{ m.accion }}">{{ m.accion }}</span></td>
+        <td>{{ m.descripcion }}</td>
+        <td class="tenue">{{ m.ip|default:"" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pagina.paginator.num_pages > 1 %}
+<nav class="paginacion" aria-label="Páginas">
+  {% if pagina.has_previous %}<a class="boton boton-secundario boton-chico" href="?accion={{ accion|urlencode }}&amp;q={{ q|urlencode }}&amp;pagina={{ pagina.previous_page_number }}">Más recientes</a>{% endif %}
+  <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boton boton-secundario boton-chico" href="?accion={{ accion|urlencode }}&amp;q={{ q|urlencode }}&amp;pagina={{ pagina.next_page_number }}">Anteriores</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="tarjeta vacio separacion-arriba"><strong>Sin movimientos</strong>No hay movimientos con estos filtros.</div>
+{% endif %}
+{% endblock %}
