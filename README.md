@@ -4,6 +4,26 @@ Sistema interno del Hospital Efrata para registrar pacientes, cobrar en caja, im
 
 Es **privado**: solo entra el personal del hospital con su usuario y contraseña, y está pensado para correr en la red interna del hospital, no en internet. Las páginas piden a los buscadores no indexarlas y al navegador no guardarlas en caché.
 
+[![Probar en GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/OCS-maker/hospital-efrata?quickstart=1)
+
+## Probarlo en línea, sin instalar nada
+
+1. Abre **https://codespaces.new/OCS-maker/hospital-efrata?quickstart=1** con tu cuenta de GitHub y pulsa **Create codespace**.
+2. Espera 2 o 3 minutos mientras se instala y se cargan los datos de demostración. Al terminar se abre una pestaña nueva con el sistema. Si no se abre, ve a la pestaña **Puertos** (Ports) y abre el puerto **8000**.
+3. Entra con cualquiera de estos usuarios. Todos tienen la contraseña `Efrata-Demo-2026`:
+
+| Usuario | Rol | Qué probar |
+|---|---|---|
+| `recepcion` | Recepción | Registrar un paciente (prueba a escribir «Sanches» para ver el aviso de duplicado) y enviarlo a caja. |
+| `caja` | Caja | Ver la cola en tiempo real, cobrar, dividir el pago e imprimir el pase. |
+| `cierre` | Cierre y facturación | Cerrar el corte del turno, cancelar un cobro, capturar facturas. |
+| `contabilidad` | Contabilidad | Concentrado con colores, descarga en Excel y pago de honorarios. |
+| `admin` | Administración | Todo, más catálogos, usuarios, duplicados y bitácora. |
+
+Todos los pacientes, médicos y movimientos de la demostración son ficticios. Abre dos ventanas, una con `recepcion` y otra con `caja`, para ver cómo caja recibe el registro al instante.
+
+El codespace es tuyo y privado: la dirección del sistema solo abre con tu sesión de GitHub. Para que otra persona lo pruebe sin cuenta, en **Puertos** haz clic derecho en el 8000 → *Port visibility* → *Public* y compártele la dirección (cualquiera con la liga podrá entrar mientras el codespace esté encendido). El codespace se apaga solo tras 30 minutos sin uso y conserva los datos; para volver, abre la misma liga. Las cuentas personales de GitHub incluyen horas gratis de Codespaces cada mes.
+
 ---
 
 ## Cómo funciona

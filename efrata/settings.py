@@ -62,6 +62,12 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_lista("ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_lista("CSRF_TRUSTED_ORIGINS")
 
+# Demostración en GitHub Codespaces: acepta la dirección que GitHub da al puerto.
+_DOMINIO_CODESPACES = env("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN")
+if env("CODESPACES") == "true" and _DOMINIO_CODESPACES:
+    ALLOWED_HOSTS.append(f".{_DOMINIO_CODESPACES}")
+    CSRF_TRUSTED_ORIGINS.append(f"https://*.{_DOMINIO_CODESPACES}")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
