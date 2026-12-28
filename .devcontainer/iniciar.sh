@@ -10,4 +10,4 @@ fi
 
 echo "Hospital Efrata · demostración con datos ficticios"
 echo "Usuarios: recepcion, caja, cierre, contabilidad, admin · contraseña: Efrata-Demo-2026"
-exec python -m waitress --listen=0.0.0.0:8000 --threads=8 efrata.wsgi:application
+exec .venv/bin/python -m waitress --listen=0.0.0.0:8000 --threads=8 efrata.wsgi:application
